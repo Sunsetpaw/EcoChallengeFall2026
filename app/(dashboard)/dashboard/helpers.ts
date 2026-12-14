@@ -1,25 +1,38 @@
 /**
- * File: helpers.ts
- * Author: GreenStep Team
- * Created: 2026-05-20
- * Description: Pure presentation helpers for the dashboard — relative time
+ * @file Pure presentation helpers for the participant dashboard — relative time
  *   formatting, challenge labels/pill colors, level computation, badge
  *   animation class selection, and rank grouping.
- * Contact: gurm1658@stthomas.edu
  */
 
 import { GLOBAL_CHALLENGE_ID } from "@/lib/constants";
 
-/** Formats an ISO timestamp as a short relative string (e.g. "5 mins ago"). */
-export function timeAgo(createdAt: string) {
+export interface LevelInfo {
+  level: number;
+  title: string;
+  current: number;
+  goal: number | null;
+  isMaxLevel: boolean;
+  nextLevelAt: number | null;
+  totalPoints: number;
+}
+
+/**
+ * Formats an ISO timestamp as a short relative string (e.g. "5 mins ago").
+ *
+ * @param createdAt - ISO creation timestamp.
+ * @returns Human-readable elapsed time string.
+ */
+export function timeAgo(createdAt: string): string {
   const now = new Date().getTime();
   const created = new Date(createdAt).getTime();
   const diffInMinutes = Math.max(1, Math.floor((now - created) / 60000));
-  if (diffInMinutes < 60)
+  if (diffInMinutes < 60) {
     return `${diffInMinutes} min${diffInMinutes === 1 ? "" : "s"} ago`;
+  }
   const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24)
+  if (diffInHours < 24) {
     return `${diffInHours} hr${diffInHours === 1 ? "" : "s"} ago`;
+  }
   const diffInDays = Math.floor(diffInHours / 24);
   return `${diffInDays} day${diffInDays === 1 ? "" : "s"} ago`;
 }
@@ -27,13 +40,15 @@ export function timeAgo(createdAt: string) {
 /**
  * Returns the display label for a challenge, falling back to "All Activity"
  * for the global challenge and "Challenge" when no name is provided.
- * @param challengeId The challenge id, or null/undefined for global.
- * @param challengeName The challenge's display name, if known.
+ *
+ * @param challengeId - Challenge ID, or null/undefined for global.
+ * @param challengeName - Challenge display name, if known.
+ * @returns Human-readable challenge label.
  */
 export function getChallengeLabel(
   challengeId?: string | null,
   challengeName?: string | null,
-) {
+): string {
   if (!challengeId || challengeId === GLOBAL_CHALLENGE_ID) {
     return "All Activity";
   }
@@ -42,11 +57,13 @@ export function getChallengeLabel(
 }
 
 /**
- * Picks a stable Tailwind color-pill class for a challenge id so the same
+ * Picks a stable Tailwind color-pill class for a challenge ID so the same
  * challenge always renders the same color.
- * @param challengeId The challenge id, or null/undefined for global.
+ *
+ * @param challengeId - Challenge ID, or null/undefined for global.
+ * @returns Tailwind background and text color utility string.
  */
-export function getChallengePillClasses(challengeId?: string | null) {
+export function getChallengePillClasses(challengeId?: string | null): string {
   if (!challengeId || challengeId === GLOBAL_CHALLENGE_ID) {
     return "bg-slate-100 text-slate-700";
   }
@@ -69,9 +86,11 @@ export function getChallengePillClasses(challengeId?: string | null) {
 
 /**
  * Computes level metadata (title, current progress, goal) from a point total.
- * @param totalPoints The user's point total for the active scope.
+ *
+ * @param totalPoints - User's point total for the active scope.
+ * @returns Computed LevelInfo progress descriptor.
  */
-export function getLevelInfo(totalPoints: number) {
+export function getLevelInfo(totalPoints: number): LevelInfo {
   const levels = [
     { level: 1, title: "Green Starter", min: 0, max: 99 },
     { level: 2, title: "Eco Learner", min: 100, max: 249 },
@@ -79,7 +98,8 @@ export function getLevelInfo(totalPoints: number) {
     { level: 4, title: "Green Champion", min: 500, max: 999 },
     { level: 5, title: "Eco Hero", min: 1000, max: Infinity },
   ];
-  const entry = levels.findLast((l) => totalPoints >= l.min) ?? levels[0];
+  const entry =
+    levels.findLast((levelTier) => totalPoints >= levelTier.min) ?? levels[0];
   const isMaxLevel = entry.max === Infinity;
   const nextLevelAt = isMaxLevel ? null : entry.max + 1;
   const goal = nextLevelAt ? nextLevelAt - entry.min : null;
@@ -94,8 +114,13 @@ export function getLevelInfo(totalPoints: number) {
   };
 }
 
-/** Maps a badge id to its CSS hover-animation class. */
-export function getBadgeAnimationClass(id: string) {
+/**
+ * Maps a badge ID to its CSS hover-animation class.
+ *
+ * @param id - Badge identifier.
+ * @returns CSS animation class name.
+ */
+export function getBadgeAnimationClass(id: string): string {
   switch (id) {
     case "first_steps":
     case "go_getter":
@@ -130,9 +155,11 @@ export function getBadgeAnimationClass(id: string) {
 
 /**
  * Groups consecutive ranked items that share the same rank (for ties).
- * @param items Items already sorted by rank.
+ *
+ * @param items - Items already sorted by rank.
+ * @returns Grouped arrays sharing equal rank numbers.
  */
-export function groupByRank<T extends { rank: number }>(items: T[]) {
+export function groupByRank<T extends { rank: number }>(items: T[]): T[][] {
   return items.reduce<T[][]>((groups, item) => {
     const lastGroup = groups[groups.length - 1];
     if (lastGroup?.[0]?.rank === item.rank) {

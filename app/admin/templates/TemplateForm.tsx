@@ -1,3 +1,8 @@
+/**
+ * @file Shared form component for creating and editing Admin Console
+ *   ChallengeTemplate configurations and bundled global actions.
+ */
+
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
@@ -48,7 +53,16 @@ interface TemplateFormProps {
   isEdit?: boolean;
 }
 
-export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps) {
+/**
+ * Renders the challenge template creation/edit form and inline action bundler.
+ *
+ * @param props - Optional existing template and edit mode flag.
+ * @returns Rendered template configuration form.
+ */
+export function TemplateForm({
+  initialData,
+  isEdit = false,
+}: TemplateFormProps): React.JSX.Element {
   const router = useRouter();
 
   // Master catalog actions
@@ -57,9 +71,15 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
 
   // Form states
   const [name, setName] = useState(initialData?.name || "");
-  const [category, setCategory] = useState(initialData?.category || "Transportation");
-  const [description, setDescription] = useState(initialData?.description || "");
-  const [themeColor, setThemeColor] = useState(initialData?.themeColor || "#10B981");
+  const [category, setCategory] = useState(
+    initialData?.category || "Transportation",
+  );
+  const [description, setDescription] = useState(
+    initialData?.description || "",
+  );
+  const [themeColor, setThemeColor] = useState(
+    initialData?.themeColor || "#10B981",
+  );
 
   // Selected bundled action IDs
   const [selectedActionIds, setSelectedActionIds] = useState<string[]>([]);
@@ -113,9 +133,11 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
   }, [initialData]);
 
   // Toggle selection of an action
-  const toggleAction = (actionId: string) => {
+  const toggleAction = (actionId: string): void => {
     setSelectedActionIds((prev) =>
-      prev.includes(actionId) ? prev.filter((id) => id !== actionId) : [...prev, actionId]
+      prev.includes(actionId)
+        ? prev.filter((id) => id !== actionId)
+        : [...prev, actionId],
     );
   };
 
@@ -134,11 +156,19 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
 
   // Filtered catalog actions shown in the selector
   const availableActions = useMemo(() => {
-    return globalActions.filter((ga) => {
-      if (actionCategoryFilter !== "All" && ga.category !== actionCategoryFilter) return false;
+    return globalActions.filter((globalAction) => {
+      if (
+        actionCategoryFilter !== "All" &&
+        globalAction.category !== actionCategoryFilter
+      ) {
+        return false;
+      }
       if (actionSearch.trim()) {
-        const q = actionSearch.toLowerCase();
-        return ga.title.toLowerCase().includes(q) || ga.description.toLowerCase().includes(q);
+        const query = actionSearch.toLowerCase();
+        return (
+          globalAction.title.toLowerCase().includes(query) ||
+          globalAction.description.toLowerCase().includes(query)
+        );
       }
       return true;
     });
@@ -175,7 +205,9 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
       setNewActionError(null);
     } catch (err) {
       unstable_rethrow(err);
-      setNewActionError(err instanceof Error ? err.message : "Failed to create action.");
+      setNewActionError(
+        err instanceof Error ? err.message : "Failed to create action.",
+      );
     }
   };
 
@@ -195,7 +227,9 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
       return;
     }
     if (bundledActions.length === 0) {
-      setFormError("Please select at least 1 action to bundle with this template.");
+      setFormError(
+        "Please select at least 1 action to bundle with this template.",
+      );
       return;
     }
 
@@ -211,7 +245,9 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
           themeColor,
           actions: bundledActions,
         });
-        if (!res.success) throw new Error(res.error || "Failed to update template.");
+        if (!res.success) {
+          throw new Error(res.error || "Failed to update template.");
+        }
       } else {
         const res = await createAdminTemplate({
           name: trimmedName,
@@ -221,13 +257,17 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
           themeColor,
           actions: bundledActions,
         });
-        if (!res.success) throw new Error(res.error || "Failed to create template.");
+        if (!res.success) {
+          throw new Error(res.error || "Failed to create template.");
+        }
       }
 
       router.push("/admin/templates");
     } catch (err) {
       unstable_rethrow(err);
-      setFormError(err instanceof Error ? err.message : "Failed to save template.");
+      setFormError(
+        err instanceof Error ? err.message : "Failed to save template.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -252,7 +292,8 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
             {isEdit ? "Edit Template" : "New Challenge Template"}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Configure reusable sustainability programs with preset durations, themes, and bundled activities.
+            Configure reusable sustainability programs with preset durations,
+            themes, and bundled activities.
           </p>
         </div>
       </div>
@@ -313,7 +354,7 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
                   rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Summarize the core purpose and objectives of this sustainability template..."
+                  placeholder="Summarize core purpose and goals for this template..."
                   className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 />
               </div>
@@ -327,7 +368,8 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
                     Bundle Action Catalog ({bundledActions.length} Selected)
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Select actions that will automatically attach when an admin uses this template.
+                    Select actions that attach automatically when admins use
+                    this template.
                   </p>
                 </div>
 
@@ -427,7 +469,8 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
               </h2>
               <div className="grid grid-cols-4 gap-2.5">
                 {THEME_PALETTES.map((theme) => {
-                  const isSelected = themeColor.toLowerCase() === theme.hex.toLowerCase();
+                  const isSelected =
+                    themeColor.toLowerCase() === theme.hex.toLowerCase();
                   return (
                     <button
                       key={theme.hex}
@@ -435,7 +478,9 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
                       onClick={() => setThemeColor(theme.hex)}
                       title={theme.name}
                       className={`h-10 rounded-xl transition-all relative flex items-center justify-center shadow-xs ${
-                        isSelected ? "ring-2 ring-offset-2 ring-slate-900 scale-105" : "hover:scale-102"
+                        isSelected
+                          ? "ring-2 ring-offset-2 ring-slate-900 scale-105"
+                          : "hover:scale-102"
                       }`}
                       style={{ backgroundColor: theme.hex }}
                     >
@@ -483,7 +528,11 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
                 disabled={isSubmitting}
                 className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl text-center transition-colors shadow-sm disabled:opacity-50"
               >
-                {isSubmitting ? "Saving..." : isEdit ? "Save Changes" : "Create Template"}
+                {isSubmitting
+                  ? "Saving..."
+                  : isEdit
+                    ? "Save Changes"
+                    : "Create Template"}
               </button>
             </div>
           </div>
@@ -552,7 +601,11 @@ export function TemplateForm({ initialData, isEdit = false }: TemplateFormProps)
                     type="number"
                     min="1"
                     value={newActionPoints}
-                    onChange={(e) => setNewActionPoints(Math.max(1, parseInt(e.target.value) || 1))}
+                    onChange={(event) =>
+                      setNewActionPoints(
+                        Math.max(1, parseInt(event.target.value) || 1),
+                      )
+                    }
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900"
                   />
                 </div>

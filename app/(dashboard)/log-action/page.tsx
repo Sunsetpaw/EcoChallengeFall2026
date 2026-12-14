@@ -35,6 +35,7 @@ import { GLOBAL_CHALLENGE_ID } from "@/lib/constants";
 
 const MIN_POPULAR_ACTIONS = 5;
 
+// TypeScript interfaces cannot declare string literal unions.
 type ActionCategoryTab =
   | "Popular"
   | "Recent"
@@ -569,7 +570,8 @@ export default function LogActionPage(): React.JSX.Element {
                     {selectedCategory === "Popular" ||
                     selectedCategory === "Recent"
                       ? "No actions logged yet."
-                      : "No actions available in this category for the active challenge."}
+                      : "No actions available in this category for this " +
+                        "challenge."}
                   </p>
                   {selectedCategory === "Popular" && (
                     <p className="mt-2 text-[13px] text-[#6b7280]">

@@ -1,3 +1,8 @@
+/**
+ * @file Interactive participant dashboard orchestrating active challenge
+ *   switching, stats & charts, activity feeds, leaderboards, and teams.
+ */
+
 "use client";
 
 import { UserButton } from "@clerk/nextjs";
@@ -191,17 +196,35 @@ const BADGES: {
   },
 ];
 
+export interface DashboardTeamMembership {
+  teamId: string;
+  challengeId: string | null;
+}
+
+export interface DashboardClientProps {
+  firstName: string;
+  teamMemberships: DashboardTeamMembership[];
+  initialStreak: number;
+  isAdmin: boolean;
+}
+
+/**
+ * Interactive multi-tab dashboard view for GreenStep participants.
+ *
+ * Architectural note: Tab/modal/challenge/team state stays co-located in this
+ * component rather than split across sub-routes because challenge switching
+ * coordinates shared optimistic loading, leaderboard, stats, and team updates.
+ * Long Tailwind utility strings below remain contiguous on single lines.
+ *
+ * @param props - Authenticated participant metadata and server-fetched state.
+ * @returns Rendered participant dashboard UI.
+ */
 export function DashboardClient({
   firstName,
   teamMemberships,
   initialStreak,
   isAdmin,
-}: {
-  firstName: string;
-  teamMemberships: { teamId: string; challengeId: string | null }[];
-  initialStreak: number;
-  isAdmin: boolean;
-}) {
+}: DashboardClientProps): React.JSX.Element {
   const [challenges, setChallenges] = useState<ChallengeType[]>([]);
   const [challengesLoaded, setChallengesLoaded] = useState(false);
   const [globalChallengeName, setGlobalChallengeName] = useState("GreenStep");
@@ -224,8 +247,9 @@ export function DashboardClient({
   const [teams, setTeams] = useState<Team[]>([]);
   const [teamRequests, setTeamRequests] = useState<TeamRequestItem[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardTeam[]>([]);
-  const [actions, setActions] = useState<ActionItem[]>([]); // challenge-scoped (stat cards)
-  const [myActivity, setMyActivity] = useState<ActionItem[]>([]); // all-time personal (My Activity + badges)
+  // Challenge-scoped actions (stat cards) vs all-time personal activity
+  const [actions, setActions] = useState<ActionItem[]>([]);
+  const [myActivity, setMyActivity] = useState<ActionItem[]>([]);
   const [globalFeed, setGlobalFeed] = useState<GlobalActionItem[]>([]);
   // localMemberships tracks joins made this session (augments the server-passed list)
   const [localMemberships, setLocalMemberships] = useState(teamMemberships);
@@ -255,23 +279,29 @@ export function DashboardClient({
     : (localMemberships.find((m) => m.challengeId === activeChallengeId)
         ?.teamId ?? null);
 
-  // Leaderboard view toggle (global = individual only)
+  // Leaderboard view toggle (global = individual only).
+  // TypeScript interfaces cannot declare string literal unions.
   type LeaderboardView = "team" | "individual";
   const [leaderboardView, setLeaderboardView] =
     useState<LeaderboardView>("team");
-  type IndividualRankItem = {
+  interface IndividualRankItem {
     rank: number;
     name: string;
     teamName: string | null;
     value: number;
     unit: string;
-  };
+  }
   const [individualLeaderboard, setIndividualLeaderboard] = useState<
     IndividualRankItem[]
   >([]);
 
-  // Performance chart state
-  type StatPoint = { label: string; you: number; average: number };
+  // Performance chart state.
+  interface StatPoint {
+    label: string;
+    you: number;
+    average: number;
+  }
+  // TypeScript interfaces cannot declare string literal unions.
   type ChartRange = "week" | "month" | "alltime";
   const [chartRange, setChartRange] = useState<ChartRange>("week");
   const [statsData, setStatsData] = useState<StatPoint[]>([]);
@@ -316,9 +346,10 @@ export function DashboardClient({
     if (!challenge) return;
     const link = window.location.origin + challengeInvitePath(challenge.code);
     try {
-      await navigator.clipboard.writeText(
-        `Join "${challenge.name}" on GreenStep with code ${challenge.code}: ${link}`,
-      );
+      const inviteText =
+        `Join "${challenge.name}" on GreenStep with code ` +
+        `${challenge.code}: ${link}`;
+      await navigator.clipboard.writeText(inviteText);
       setShareMessage("Invite copied! Paste it to your colleagues.");
     } catch {
       setShareMessage(`Couldn't copy. Share code ${challenge.code} instead.`);
@@ -454,10 +485,12 @@ export function DashboardClient({
    * Fetches user's personal activity feed scoped to the challenge.
    */
   const fetchMyActivity = useCallback(
-    async (cId: string | undefined = activeChallengeId): Promise<ActionItem[]> => {
+    async (
+      challengeIdParam: string | undefined = activeChallengeId,
+    ): Promise<ActionItem[]> => {
       const params = new URLSearchParams();
-      if (cId && cId !== GLOBAL_CHALLENGE_ID) {
-        params.set("challengeId", cId);
+      if (challengeIdParam && challengeIdParam !== GLOBAL_CHALLENGE_ID) {
+        params.set("challengeId", challengeIdParam);
       }
       const query = params.toString();
       const res = await fetch(`/api/actions${query ? `?${query}` : ""}`);
@@ -1132,8 +1165,10 @@ export function DashboardClient({
                 </h3>
                 <p className="mt-1 text-[13px] font-medium text-[#6b7280]">
                   {activityModal === "my-activity"
-                    ? `${myActivity.length} logged action${myActivity.length === 1 ? "" : "s"}`
-                    : `${globalFeed.length} community action${globalFeed.length === 1 ? "" : "s"}`}
+                    ? `${myActivity.length} logged action` +
+                      `${myActivity.length === 1 ? "" : "s"}`
+                    : `${globalFeed.length} community action` +
+                      `${globalFeed.length === 1 ? "" : "s"}`}
                 </p>
               </div>
               <button
@@ -1295,9 +1330,12 @@ export function DashboardClient({
                         <span>Updating challenge progress...</span>
                       </>
                     ) : levelInfo.isMaxLevel ? (
-                      `${animatedLevelCurrent.toLocaleString()} ${levelPointLabel} — highest level reached`
+                      `${animatedLevelCurrent.toLocaleString()} ` +
+                      `${levelPointLabel} — highest level reached`
                     ) : (
-                      `${animatedLevelCurrent.toLocaleString()} / ${levelInfo.goal?.toLocaleString()} ${levelPointLabel} toward Level ${levelInfo.level + 1}`
+                      `${animatedLevelCurrent.toLocaleString()} / ` +
+                      `${levelInfo.goal?.toLocaleString()} ` +
+                      `${levelPointLabel} toward Level ${levelInfo.level + 1}`
                     )}
                   </p>
                 </div>

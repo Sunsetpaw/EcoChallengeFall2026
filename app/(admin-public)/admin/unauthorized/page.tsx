@@ -1,3 +1,9 @@
+/**
+ * @file Public 403 unauthorized landing page shown when non-admin users try
+ *   to access the Admin Console.
+ */
+
+import React from "react";
 import Link from "next/link";
 
 export const metadata = {
@@ -6,8 +12,9 @@ export const metadata = {
 
 // Default export required by Next.js App Router route convention (exempt from
 // the named-exports-only rule in code_guidelines.md; named exports fail build).
-export default function AdminUnauthorizedPage() {
+export default function AdminUnauthorizedPage(): React.JSX.Element {
   return (
+    // Tailwind utility classes kept contiguous on single lines (>80 cols).
     <main className="flex min-h-screen items-center justify-center bg-[#f5f5f3] px-6 py-10">
       <div className="w-full max-w-[560px] rounded-[32px] border border-[#ececea] bg-white p-8 text-center shadow-sm">
         <p className="text-[12px] font-bold uppercase tracking-[0.24em] text-[#9ca3af]">

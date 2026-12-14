@@ -135,7 +135,7 @@ async function pinInheritedValues(
 }
 
 /**
- * Retrieves all global action catalog entries available for challenge attachment.
+ * Retrieves global action catalog entries available for challenges.
  *
  * @param filters - Optional search query and category filters
  * @returns Promise resolving to an array of global action items
@@ -283,7 +283,7 @@ export async function updateGlobalAction(
 }
 
 /**
- * Deletes an action from the Global Action Catalog. Permanent deletion is SuperAdmin-only.
+ * Deletes a Global Action Catalog item (permanent deletion: SuperAdmin-only).
  *
  * @param actionId - Action catalog record identifier
  * @returns Promise resolving to an operation status
@@ -315,7 +315,7 @@ export async function deleteGlobalAction(
 // ---------------------------------------------------------------------------
 
 /**
- * Retrieves summary metadata for a challenge to display on the action management page.
+ * Retrieves summary metadata for a challenge's action management page.
  *
  * @param challengeId - Identifier of the challenge
  * @returns Promise resolving to challenge metadata or null
@@ -339,10 +339,10 @@ export async function getChallengeDetailForActions(
 }
 
 /**
- * Retrieves all actions linked to a specific challenge, applying isolated local overrides.
+ * Retrieves all actions linked to a challenge with isolated local overrides.
  *
  * @param challengeId - Target challenge identifier
- * @returns Promise resolving to list of challenge action items with resolved points and titles
+ * @returns Promise resolving to challenge actions with points and titles
  */
 export async function getChallengeActions(
   challengeId: string,
@@ -385,12 +385,11 @@ export async function getChallengeActions(
 }
 
 /**
- * Attaches an action to a challenge. Supports 1-click import from catalog,
- * custom isolated actions (isGlobal: false), and optional contribution to catalog.
+ * Attaches an action to a challenge via catalog import or custom isolation.
  *
  * @param challengeId - Target challenge identifier
  * @param actionInput - Action parameters and catalog contribution flag
- * @returns Promise resolving to operation result containing the linked challenge action
+ * @returns Promise resolving to the operation result and linked action
  */
 export async function addActionToChallenge(
   challengeId: string,
@@ -586,7 +585,7 @@ export async function updateChallengeAction(
         },
       });
     } else if (!isCatalogItemGlobal) {
-      // Private challenge-only action: update catalog description/category metadata
+      // Private challenge-only action: update catalog metadata
       await db.actionCatalog.update({
         where: { id: actionCatalogId },
         data: {
@@ -703,8 +702,8 @@ export async function contributeActionToGlobalCatalog(
 }
 
 /**
- * Removes the association between an action and a challenge without deleting
- * the action from the Global Action Catalog. Permanent removal is SuperAdmin-only.
+ * Removes a challenge-action association without deleting the global entry.
+ * Permanent removal is SuperAdmin-only.
  *
  * @param challengeId - Target challenge identifier
  * @param actionCatalogId - Linked action catalog identifier

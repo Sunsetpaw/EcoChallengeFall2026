@@ -1,3 +1,7 @@
+/**
+ * @file Admin route for sending batch participant invitations via Clerk.
+ */
+
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -7,7 +11,9 @@ import { InviteUsersForm } from "./InviteUsersForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function InviteUsersPage() {
+// Default export required by Next.js App Router route convention (exempt from
+// the named-exports-only rule in code_guidelines.md; named exports fail build).
+export default async function InviteUsersPage(): Promise<React.JSX.Element> {
   const departments = await getDepartmentOptions();
 
   return (
@@ -22,9 +28,12 @@ export default async function InviteUsersPage() {
 
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Invite Users</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Invite Users
+          </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Paste one or many emails. Each person gets an invitation email and joins as a General User.
+            Paste one or many emails. Each person gets an invitation email and
+            joins as a General User.
           </p>
         </div>
         <CopyJoinLinkButton />

@@ -1,12 +1,25 @@
+/**
+ * @file app/api/team/request/[requestId]/route.ts
+ * @description Admin-only API endpoint approving or rejecting a pending team
+ *   creation request via lib/team-requests.
+ */
+
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { isCurrentUserAdmin } from "@/lib/authz";
 import { reviewTeamRequest } from "@/lib/team-requests";
 
+/**
+ * Handles PATCH requests updating a TeamRequest decision as APPROVED/REJECTED.
+ *
+ * @param req - Incoming HTTP request with `{ status }`.
+ * @param context - Route context containing dynamic `requestId` promise.
+ * @returns JSON updated TeamRequest record or error status.
+ */
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ requestId: string }> },
-) {
+): Promise<NextResponse> {
   try {
     const { userId } = await auth();
     if (!userId) {

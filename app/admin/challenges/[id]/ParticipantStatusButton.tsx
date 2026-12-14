@@ -1,24 +1,35 @@
+/**
+ * @file Per-challenge participant deactivation/reactivation roster button.
+ */
+
 "use client";
 
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { UserCheck, UserX } from "lucide-react";
-import { setChallengeParticipantActive } from "@/app/actions/admin-challenges";
+import {
+  setChallengeParticipantActive,
+} from "@/app/actions/admin-challenges";
 import { ConfirmActionButton } from "@/components/admin/ConfirmActionButton";
 
-type ParticipantStatusButtonProps = {
+export interface ParticipantStatusButtonProps {
   challengeId: string;
   challengeName: string;
   userId: string;
   userName: string;
   isDeactivated: boolean;
-};
+}
 
 /**
- * Roster control for per-challenge deactivation: deactivating asks for confirmation,
- * reactivating is a single click since it only restores access.
+ * Roster control for per-challenge deactivation: deactivating asks for
+ * confirmation, while reactivating applies in a single click.
+ *
+ * @param props - Challenge and target user identifiers plus activation flag.
+ * @returns Confirmation or reactivation control element.
  */
-export function ParticipantStatusButton(props: ParticipantStatusButtonProps) {
+export function ParticipantStatusButton(
+  props: ParticipantStatusButtonProps,
+): React.JSX.Element {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -32,23 +43,34 @@ export function ParticipantStatusButton(props: ParticipantStatusButtonProps) {
         subtitle="They can still sign in and use other challenges"
         description={
           <p>
-            <strong className="text-slate-900">{props.userName}</strong> won&apos;t be able to log actions or
-            change teams in <strong className="text-slate-900">{props.challengeName}</strong>. Their points and
-            team stay as they are, and you can reactivate them anytime.
+            <strong className="text-slate-900">{props.userName}</strong>{" "}
+            won&apos;t be able to log actions or change teams in{" "}
+            <strong className="text-slate-900">{props.challengeName}</strong>.
+            Their points and team stay as they are, and you can reactivate them
+            anytime.
           </p>
         }
         confirmLabel="Deactivate"
         pendingLabel="Deactivating..."
         tone="warning"
-        action={setChallengeParticipantActive.bind(null, props.challengeId, props.userId, false)}
+        action={setChallengeParticipantActive.bind(
+          null,
+          props.challengeId,
+          props.userId,
+          false,
+        )}
       />
     );
   }
 
-  const reactivate = () => {
+  const reactivate = (): void => {
     setError(null);
     startTransition(async () => {
-      const result = await setChallengeParticipantActive(props.challengeId, props.userId, true);
+      const result = await setChallengeParticipantActive(
+        props.challengeId,
+        props.userId,
+        true,
+      );
       if (result.error) setError(result.error);
       else router.refresh();
     });
@@ -56,6 +78,7 @@ export function ParticipantStatusButton(props: ParticipantStatusButtonProps) {
 
   return (
     <span className="inline-flex flex-col items-end gap-1">
+      {/* Tailwind utility classes kept contiguous on a single line. */}
       <button
         type="button"
         onClick={reactivate}

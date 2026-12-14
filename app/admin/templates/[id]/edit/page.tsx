@@ -1,3 +1,7 @@
+/**
+ * @file Admin route loading a template by ID into TemplateForm for editing.
+ */
+
 "use client";
 
 import React, { use, useState, useEffect } from "react";
@@ -5,15 +9,20 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { TemplateForm } from "../../TemplateForm";
-import { getAdminTemplateById, type AdminTemplateItem } from "@/app/actions/admin-templates";
+import {
+  getAdminTemplateById,
+  type AdminTemplateItem,
+} from "@/app/actions/admin-templates";
 
-interface EditTemplatePageProps {
+export interface EditTemplatePageProps {
   params: Promise<{ id: string }>;
 }
 
 // Default export required by Next.js App Router route convention (exempt from
 // the named-exports-only rule in code_guidelines.md; named exports fail build).
-export default function EditTemplatePage({ params }: EditTemplatePageProps) {
+export default function EditTemplatePage({
+  params,
+}: EditTemplatePageProps): React.JSX.Element {
   const { id } = use(params);
   const [mounted, setMounted] = useState(false);
   const [template, setTemplate] = useState<AdminTemplateItem | null>(null);
@@ -33,6 +42,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
 
   if (!mounted) {
     return (
+      // Tailwind utility classes kept contiguous on single lines (>80 cols).
       <div className="p-8 text-center text-slate-500">
         <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
         Loading template configuration from database...
@@ -42,6 +52,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
 
   if (!template) {
     return (
+      // Tailwind utility classes kept contiguous on single lines (>80 cols).
       <div className="space-y-4">
         <Link
           href="/admin/templates"
@@ -51,7 +62,9 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
           Back to templates
         </Link>
         <div className="p-12 text-center bg-white border border-slate-200 rounded-xl">
-          <h2 className="text-lg font-bold text-slate-900">Template Not Found</h2>
+          <h2 className="text-lg font-bold text-slate-900">
+            Template Not Found
+          </h2>
           <p className="text-sm text-slate-500 mt-1">
             The template with ID &ldquo;{id}&rdquo; could not be found.
           </p>

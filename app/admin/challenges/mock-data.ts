@@ -1,37 +1,36 @@
 /**
- * @deprecated Fully deprecated. Challenges, In-Challenge Actions, Global Actions, and Templates
- * now read and write directly to the live Neon database through:
- * - app/actions/admin-challenges.ts (#33)
- * - app/actions/admin-actions.ts (#49)
- * - app/actions/admin-templates.ts (#49)
+ * @file Legacy mock challenge, template, and global action fixtures.
+ * @deprecated Challenges, In-Challenge Actions, Global Actions, and Templates
+ *   now read/write live Neon records via `app/actions/admin-*.ts` (#33, #49).
  */
 
+// TypeScript interfaces cannot declare string literal unions.
 export type Status = "Active" | "Upcoming" | "Completed";
 
-export type LeaderboardRow = {
+export interface LeaderboardRow {
   rank: number;
   name: string;
   team: string;
   points: number;
-};
+}
 
-export type Participant = {
+export interface Participant {
   name: string;
   email: string;
   team: string;
   joined: string;
-};
+}
 
-export type ChallengeActionItem = {
+export interface ChallengeActionItem {
   id: string;
   challengeId: string;
   title: string;
   description: string;
   category: string;
   points: number;
-};
+}
 
-export type Challenge = {
+export interface Challenge {
   id: string;
   title: string;
   code: string;
@@ -44,7 +43,7 @@ export type Challenge = {
   leaderboard: LeaderboardRow[];
   participants: Participant[];
   actions: ChallengeActionItem[];
-};
+}
 
 export const BADGE_STYLES: Record<Status, string> = {
   Active: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
@@ -61,8 +60,10 @@ export const CHALLENGE_CATEGORIES = [
   "Water",
 ] as const;
 
+// Derived tuple-indexed union cannot be expressed as an interface.
 export type ChallengeCategory = (typeof CHALLENGE_CATEGORIES)[number];
 
+// Seeded fixture rows below intentionally retain long descriptive strings.
 export const INITIAL_MOCK_CHALLENGES: Challenge[] = [
   {
     id: "1",
@@ -378,7 +379,7 @@ export function createMockChallenge(data: {
   return newChallenge;
 }
 
-export type TemplatePreset = {
+export interface TemplatePreset {
   id: string;
   name: string;
   code: string;
@@ -387,13 +388,13 @@ export type TemplatePreset = {
   days: number;
   description: string;
   themeColor: string;
-  actions: {
+  actions: Array<{
     title: string;
     description: string;
     category: string;
     points: number;
-  }[];
-};
+  }>;
+}
 
 export const TEMPLATE_PRESETS: Record<string, TemplatePreset> = {
   commuter: {
@@ -582,14 +583,14 @@ export const TEMPLATE_PRESETS: Record<string, TemplatePreset> = {
 // Global Action Catalog Store
 // ============================================================
 
-export type GlobalAction = {
+export interface GlobalAction {
   id: string;
   title: string;
   description: string;
   category: string;
   points: number;
   createdAt: string;
-};
+}
 
 export const INITIAL_GLOBAL_ACTIONS: GlobalAction[] = [
   // Transportation

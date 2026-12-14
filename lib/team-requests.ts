@@ -1,26 +1,59 @@
-import { TeamRequestStatus } from "@prisma/client";
+/**
+ * @file lib/team-requests.ts
+ * @description Shared business logic for participant team creation requests and
+ *   admin approval/rejection workflows with atomic ActivityLog audit entries.
+ */
+
+import { Prisma, TeamRequestStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { DEACTIVATED_IN_CHALLENGE_MESSAGE } from "@/lib/participation";
 
-type CreateTeamRequestInput = {
-  clerkId: string;
-  challengeId: string;
-  name: string;
-  message?: string | null;
-};
+interface CreateTeamRequestInput {
+  readonly clerkId: string;
+  readonly challengeId: string;
+  readonly name: string;
+  readonly message?: string | null;
+}
 
-type ReviewTeamRequestInput = {
-  requestId: string;
-  reviewerClerkId: string;
-  status: "APPROVED" | "REJECTED";
-};
+interface ReviewTeamRequestInput {
+  readonly requestId: string;
+  readonly reviewerClerkId: string;
+  readonly status: "APPROVED" | "REJECTED";
+}
 
+const REQUEST_SUMMARY_INCLUDE = {
+  requestedBy: { select: { id: true, name: true, email: true } },
+  reviewedBy: { select: { id: true, name: true, email: true } },
+} as const;
+
+const REQUEST_DETAIL_INCLUDE = {
+  ...REQUEST_SUMMARY_INCLUDE,
+  challenge: { select: { id: true, name: true } },
+} as const;
+
+// Derived Prisma payload types cannot be represented as static interfaces.
+export type CreatedTeamRequest = Prisma.TeamRequestGetPayload<{
+  include: typeof REQUEST_SUMMARY_INCLUDE;
+}>;
+
+// Derived Prisma payload type cannot be represented as static interface.
+export type ReviewedTeamRequest = Prisma.TeamRequestGetPayload<{
+  include: typeof REQUEST_DETAIL_INCLUDE;
+}>;
+
+/**
+ * Creates a pending team creation request on behalf of an enrolled participant.
+ *
+ * @param input - Requester Clerk ID, challenge ID, team name, and message.
+ * @returns Newly created TeamRequest record with requester/reviewer summary.
+ * @throws {Error} On validation, enrollment, deactivation, or conflicts.
+ */
 export async function createTeamRequest({
   clerkId,
   challengeId,
   name,
   message,
-}: CreateTeamRequestInput) {
+}: CreateTeamRequestInput): Promise<CreatedTeamRequest> {
   const trimmedName = name.trim();
   if (!trimmedName) {
     throw new Error("Team name is required");
@@ -42,11 +75,9 @@ export async function createTeamRequest({
   if (!user) {
     throw new Error("User not found");
   }
-
   if (user.challenges.length === 0) {
     throw new Error("You must join the challenge before requesting a team");
   }
-
   if (user.challenges[0].deactivatedAt) {
     throw new Error(DEACTIVATED_IN_CHALLENGE_MESSAGE);
   }
@@ -86,19 +117,26 @@ export async function createTeamRequest({
       challengeId,
       requestedById: user.id,
     },
-    include: {
-      requestedBy: { select: { id: true, name: true, email: true } },
-      reviewedBy: { select: { id: true, name: true, email: true } },
-    },
+    include: REQUEST_SUMMARY_INCLUDE,
   });
 }
 
+/**
+ * Approves or rejects a pending TeamRequest, atomically creating the Team,
+ * enrolling the requester, and writing an ActivityLog audit record.
+ *
+ * @param input - Request ID, reviewer Clerk ID from session, and status.
+ * @returns Updated TeamRequest record with reviewer and challenge metadata.
+ * @throws {Error} When request is missing, already reviewed, or team conflicts.
+ */
 export async function reviewTeamRequest({
   requestId,
   reviewerClerkId,
   status,
-}: ReviewTeamRequestInput) {
-  const reviewer = await db.user.findUnique({ where: { clerkId: reviewerClerkId } });
+}: ReviewTeamRequestInput): Promise<ReviewedTeamRequest> {
+  const reviewer = await db.user.findUnique({
+    where: { clerkId: reviewerClerkId },
+  });
   if (!reviewer) {
     throw new Error("User not found");
   }
@@ -119,10 +157,11 @@ export async function reviewTeamRequest({
   if (!request) {
     throw new Error("Team request not found");
   }
-
   if (request.status !== TeamRequestStatus.PENDING) {
     throw new Error("This request has already been reviewed");
   }
+
+  const reviewerLabel = reviewer.name ?? "Admin";
 
   if (status === "REJECTED") {
     const [updated] = await db.$transaction([
@@ -133,18 +172,16 @@ export async function reviewTeamRequest({
           reviewedById: reviewer.id,
           reviewedAt: new Date(),
         },
-        include: {
-          requestedBy: { select: { id: true, name: true, email: true } },
-          reviewedBy: { select: { id: true, name: true, email: true } },
-          challenge: { select: { id: true, name: true } },
-        },
+        include: REQUEST_DETAIL_INCLUDE,
       }),
-      // Logged on the requester so the decision shows in their admin activity log
+      // Logged on requester so decision appears in their admin activity log.
       db.activityLog.create({
         data: {
           userId: request.requestedById,
           action: "Team Request Rejected",
-          details: `Team "${request.name}" in ${request.challenge.name} by ${reviewer.name ?? "Admin"}`,
+          details:
+            `Team "${request.name}" in ${request.challenge.name} ` +
+            `by ${reviewerLabel}`,
         },
       }),
     ]);
@@ -173,7 +210,7 @@ export async function reviewTeamRequest({
     throw new Error("A team with that name already exists in this challenge");
   }
 
-  return db.$transaction(async (tx) => {
+  return db.$transaction(async (tx): Promise<ReviewedTeamRequest> => {
     const team = await tx.team.create({
       data: {
         name: request.name,
@@ -192,7 +229,9 @@ export async function reviewTeamRequest({
       data: {
         userId: request.requestedById,
         action: "Team Request Approved",
-        details: `Team "${team.name}" created in ${request.challenge.name} by ${reviewer.name ?? "Admin"}`,
+        details:
+          `Team "${team.name}" created in ${request.challenge.name} ` +
+          `by ${reviewerLabel}`,
       },
     });
 
@@ -203,11 +242,7 @@ export async function reviewTeamRequest({
         reviewedById: reviewer.id,
         reviewedAt: new Date(),
       },
-      include: {
-        requestedBy: { select: { id: true, name: true, email: true } },
-        reviewedBy: { select: { id: true, name: true, email: true } },
-        challenge: { select: { id: true, name: true } },
-      },
+      include: REQUEST_DETAIL_INCLUDE,
     });
   });
 }

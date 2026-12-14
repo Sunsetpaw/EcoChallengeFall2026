@@ -1,8 +1,17 @@
-// Labels and badge styles for live user data (DB enum values → UI)
+/**
+ * @file Shared labels, badge Tailwind styles, and date/initial formatters for
+ *   the Admin Users directory and detail pages.
+ */
+
 import type { ActionCategory, UserRole, UserStatus } from "@prisma/client";
 
-export const ROLE_OPTIONS: UserRole[] = ["SUPERADMIN", "ADMIN", "GENERAL_USER"];
-// DEACTIVATED is no longer used: deactivation is per challenge (UserChallenge.deactivatedAt)
+export const ROLE_OPTIONS: UserRole[] = [
+  "SUPERADMIN",
+  "ADMIN",
+  "GENERAL_USER",
+];
+// DEACTIVATED is not shown: deactivation is scoped per challenge
+// (UserChallenge.deactivatedAt).
 export const STATUS_OPTIONS: UserStatus[] = ["ACTIVE", "INVITED"];
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -37,7 +46,13 @@ export const CATEGORY_LABELS: Record<ActionCategory, string> = {
   FOOD: "Food",
 };
 
-export function formatDate(date: Date | string | null) {
+/**
+ * Formats a Date or ISO timestamp as a short calendar date string.
+ *
+ * @param date - Input Date object, ISO string, or null.
+ * @returns Short US date string (e.g. "Nov 12, 2026") or em-dash.
+ */
+export function formatDate(date: Date | string | null): string {
   if (!date) return "—";
   return new Date(date).toLocaleDateString("en-US", {
     month: "short",
@@ -46,7 +61,13 @@ export function formatDate(date: Date | string | null) {
   });
 }
 
-export function formatDateTime(date: Date | string | null) {
+/**
+ * Formats a Date or ISO timestamp with calendar date and 12-hour time.
+ *
+ * @param date - Input Date object, ISO string, or null.
+ * @returns Localized date-time string or em-dash.
+ */
+export function formatDateTime(date: Date | string | null): string {
   if (!date) return "—";
   return new Date(date).toLocaleString("en-US", {
     month: "short",
@@ -57,7 +78,13 @@ export function formatDateTime(date: Date | string | null) {
   });
 }
 
-export function initials(name: string) {
+/**
+ * Computes up to two uppercase initials from a user's display name.
+ *
+ * @param name - Full display name.
+ * @returns Up to two uppercase initials.
+ */
+export function initials(name: string): string {
   return name
     .split(" ")
     .filter(Boolean)

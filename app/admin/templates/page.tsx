@@ -1,3 +1,8 @@
+/**
+ * @file Admin Console templates gallery page for viewing, expanding, and
+ *   deleting reusable sustainability ChallengeTemplates.
+ */
+
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -28,34 +33,78 @@ import {
 } from "@/app/actions/admin-templates";
 import { getViewerIsSuperAdmin } from "@/app/actions/admin-session";
 
-function getTemplateIcon(category: string, name: string) {
+interface TemplateIconMeta {
+  icon: React.ElementType;
+  color: string;
+  badge: string;
+}
+
+function getTemplateIcon(category: string, name: string): TemplateIconMeta {
   const lower = `${category} ${name}`.toLowerCase();
-  if (lower.includes("commute") || lower.includes("bike") || lower.includes("transit") || lower.includes("transport")) {
-    return { icon: Bike, color: "text-blue-600 bg-blue-50 ring-blue-100", badge: "bg-blue-50 text-blue-700 ring-blue-200" };
+  if (
+    lower.includes("commute") ||
+    lower.includes("bike") ||
+    lower.includes("transit") ||
+    lower.includes("transport")
+  ) {
+    return {
+      icon: Bike,
+      color: "text-blue-600 bg-blue-50 ring-blue-100",
+      badge: "bg-blue-50 text-blue-700 ring-blue-200",
+    };
   }
   if (lower.includes("water") || lower.includes("h2o")) {
-    return { icon: Droplets, color: "text-cyan-600 bg-cyan-50 ring-cyan-100", badge: "bg-cyan-50 text-cyan-700 ring-cyan-200" };
+    return {
+      icon: Droplets,
+      color: "text-cyan-600 bg-cyan-50 ring-cyan-100",
+      badge: "bg-cyan-50 text-cyan-700 ring-cyan-200",
+    };
   }
   if (lower.includes("power") || lower.includes("energy")) {
-    return { icon: Zap, color: "text-amber-600 bg-amber-50 ring-amber-100", badge: "bg-amber-50 text-amber-700 ring-amber-200" };
+    return {
+      icon: Zap,
+      color: "text-amber-600 bg-amber-50 ring-amber-100",
+      badge: "bg-amber-50 text-amber-700 ring-amber-200",
+    };
   }
-  if (lower.includes("waste") || lower.includes("recycle") || lower.includes("zero")) {
-    return { icon: Recycle, color: "text-emerald-600 bg-emerald-50 ring-emerald-100", badge: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
+  if (
+    lower.includes("waste") ||
+    lower.includes("recycle") ||
+    lower.includes("zero")
+  ) {
+    return {
+      icon: Recycle,
+      color: "text-emerald-600 bg-emerald-50 ring-emerald-100",
+      badge: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    };
   }
-  if (lower.includes("food") || lower.includes("meatless") || lower.includes("plant")) {
-    return { icon: Salad, color: "text-purple-600 bg-purple-50 ring-purple-100", badge: "bg-purple-50 text-purple-700 ring-purple-200" };
+  if (
+    lower.includes("food") ||
+    lower.includes("meatless") ||
+    lower.includes("plant")
+  ) {
+    return {
+      icon: Salad,
+      color: "text-purple-600 bg-purple-50 ring-purple-100",
+      badge: "bg-purple-50 text-purple-700 ring-purple-200",
+    };
   }
-  return { icon: Sparkles, color: "text-slate-600 bg-slate-50 ring-slate-100", badge: "bg-slate-100 text-slate-700 ring-slate-200" };
+  return {
+    icon: Sparkles,
+    color: "text-slate-600 bg-slate-50 ring-slate-100",
+    badge: "bg-slate-100 text-slate-700 ring-slate-200",
+  };
 }
 
 // Default export required by Next.js App Router route convention (exempt from
 // the named-exports-only rule in code_guidelines.md; named exports fail build).
-export default function TemplatesPage() {
+export default function TemplatesPage(): React.JSX.Element {
   const [templates, setTemplates] = useState<AdminTemplateItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [deletingTemplate, setDeletingTemplate] = useState<AdminTemplateItem | null>(null);
+  const [deletingTemplate, setDeletingTemplate] =
+    useState<AdminTemplateItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -76,9 +125,11 @@ export default function TemplatesPage() {
     loadTemplates();
   }, []);
 
-  // Only SuperAdmins may delete; regular admins don't see the delete control at all
+  // Only SuperAdmins may delete; regular admins never see delete buttons
   useEffect(() => {
-    getViewerIsSuperAdmin().then(setIsSuperAdmin).catch(() => setIsSuperAdmin(false));
+    getViewerIsSuperAdmin()
+      .then(setIsSuperAdmin)
+      .catch(() => setIsSuperAdmin(false));
   }, []);
 
   const toggleExpand = (id: string) => {
@@ -125,7 +176,8 @@ export default function TemplatesPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Challenge Templates</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Pre-configured sustainability sprint templates derived from MPCA client programs with bundled action catalogs.
+            Pre-configured sustainability sprint templates derived from MPCA
+            client programs with bundled action catalogs.
           </p>
         </div>
 
@@ -158,7 +210,8 @@ export default function TemplatesPage() {
           <Layers className="w-10 h-10 text-slate-300 mx-auto mb-3" />
           <h3 className="text-base font-semibold text-slate-800">No templates found</h3>
           <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-            Create your first challenge template to bundle reusable sustainability actions for sprint launches.
+            Create your first challenge template to bundle reusable
+            sustainability actions for sprint launches.
           </p>
           <Link
             href="/admin/templates/new"
@@ -299,8 +352,9 @@ export default function TemplatesPage() {
               Delete Template?
             </h2>
             <p className="text-xs text-slate-500 text-center mt-1.5 leading-relaxed">
-              Are you sure you want to delete &ldquo;{deletingTemplate.name}&rdquo;?
-              Existing challenges created with this template will not be affected.
+              Are you sure you want to delete &ldquo;{deletingTemplate.name}
+              &rdquo;? Existing challenges created with this template will not
+              be affected.
             </p>
 
             <div className="mt-6 flex items-center justify-center gap-3">

@@ -1,10 +1,14 @@
-// DEPRECATED: the Users directory and detail pages now read live data (app/actions/admin-users.ts).
-// Kept only because the dashboard, groups, reports, invite and edit pages still import it.
+/**
+ * @file Legacy mock user dataset retained for deprecated mock-backed edit UI.
+ * @deprecated Replaced by live queries in `app/actions/admin-users.ts`.
+ */
 
 export const ROLES = ["SuperAdmin", "Admin", "GeneralUser"] as const;
+// Derived tuple-indexed union cannot be expressed as an interface.
 export type Role = (typeof ROLES)[number];
 
 export const USER_STATUSES = ["Active", "Deactivated"] as const;
+// Derived tuple-indexed union cannot be expressed as an interface.
 export type UserStatus = (typeof USER_STATUSES)[number];
 
 export const ROLE_BADGE_STYLES: Record<Role, string> = {
@@ -27,12 +31,13 @@ export const DEPARTMENTS = [
   "Operations",
 ] as const;
 
-export type MockGroup = {
+export interface MockGroup {
   id: string;
   name: string;
   description: string;
-};
+}
 
+// Seeded fixture rows intentionally retain contiguous single-line objects.
 export const MOCK_GROUPS: MockGroup[] = [
   { id: "g1", name: "Team Alpha", description: "Cross-functional sustainability champions" },
   { id: "g2", name: "Team Beta", description: "Product & Engineering eco-innovators" },
@@ -40,21 +45,21 @@ export const MOCK_GROUPS: MockGroup[] = [
   { id: "g4", name: "Green Campus Committee", description: "Student & staff leadership group" },
 ];
 
-export type Badge = {
+export interface Badge {
   name: string;
   description: string;
   earnedAt: string;
-};
+}
 
-export type Activity = {
+export interface Activity {
   id: string;
   action: string;
   category: "Transport" | "Water" | "Energy" | "Recycling" | "Food";
   points: number;
   date: string;
-};
+}
 
-export type ParticipationRecord = {
+export interface ParticipationRecord {
   id: string;
   challengeId: string;
   challengeName: string;
@@ -63,23 +68,23 @@ export type ParticipationRecord = {
   points: number;
   completedAt: string;
   notes?: string;
-};
+}
 
-export type ChallengePoints = {
+export interface ChallengePoints {
   challengeId: string;
   challengeName: string;
   points: number;
   target: number;
-};
+}
 
-export type AdminAuditLog = {
+export interface AdminAuditLog {
   id: string;
   action: string;
   details: string;
   timestamp: string;
-};
+}
 
-export type MockUser = {
+export interface MockUser {
   id: string;
   name: string;
   email: string;
@@ -98,7 +103,7 @@ export type MockUser = {
   participation: ParticipationRecord[];
   pointsBreakdown: ChallengePoints[];
   activityLogs: AdminAuditLog[];
-};
+}
 
 export const INITIAL_MOCK_USERS: MockUser[] = [
   {
@@ -410,7 +415,13 @@ export function createMockUser(data: {
   return newUser;
 }
 
-export function formatDate(date: string) {
+/**
+ * Formats an ISO or date-only string for mock profile display.
+ *
+ * @param date - Date string or empty value.
+ * @returns Short US date string or em-dash.
+ */
+export function formatDate(date: string): string {
   if (!date) return "—";
   if (date.includes(" ")) return date;
   return new Date(`${date}T00:00:00`).toLocaleDateString("en-US", {

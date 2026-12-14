@@ -1,3 +1,8 @@
+/**
+ * @file Server actions computing aggregated telemetry and recent activity for
+ *   the Admin Console overview dashboard.
+ */
+
 "use server";
 
 import { db } from "@/lib/db";
@@ -6,13 +11,87 @@ import { ActionCategory, ChallengeStatus, UserStatus } from "@prisma/client";
 
 import { CATEGORY_CONFIG } from "@/app/admin/dashboard-display";
 
-export type DashboardTelemetry = Awaited<ReturnType<typeof getAdminDashboardTelemetry>>;
+export interface DashboardKpis {
+  activeChallengesCount: number;
+  upcomingChallengesCount: number;
+  totalActionsTaken: number;
+  activeUsersCount: number;
+  totalPointsEarned: number;
+  avgPointsPerUser: number;
+  estimatedCO2: number;
+  completionRate: number;
+  departmentsCount: number;
+}
 
-export async function getAdminDashboardTelemetry() {
+export interface DashboardLeaderboardEntry {
+  rank: number;
+  id: string;
+  name: string;
+  role: string;
+  department: string;
+  points: number;
+  pct: number;
+}
+
+export interface DashboardCategoryEntry {
+  category: ActionCategory;
+  label: string;
+  color: string;
+  badge: string;
+  count: number;
+  pct: number;
+}
+
+export interface DashboardRecentAction {
+  id: string;
+  userId: string;
+  userName: string;
+  userDepartment: string;
+  actionType: string;
+  category: ActionCategory;
+  label: string;
+  badge: string;
+  points: number;
+  note: string | null;
+  challengeId: string | null;
+  challengeName: string;
+  createdAt: string;
+}
+
+export interface DashboardTelemetry {
+  kpis: DashboardKpis;
+  leaderboard: DashboardLeaderboardEntry[];
+  categoryDistribution: DashboardCategoryEntry[];
+  recentActions: DashboardRecentAction[];
+}
+
+/**
+ * Safely extracts a numeric count from Prisma's `_count` aggregate union.
+ *
+ * @param val - Prisma `_count` field value (number or `{ id?: number }`).
+ * @returns Normalized non-negative integer count.
+ */
+function extractGroupCount(val: unknown): number {
+  if (typeof val === "number") return val;
+  if (val && typeof val === "object" && "id" in val) {
+    return Number((val as { id?: number }).id ?? 0);
+  }
+  return 0;
+}
+
+/**
+ * Fetches all KPI metrics, leaderboard standings, category breakdown, and
+ * recent action feed for the Admin Console dashboard.
+ *
+ * @returns Strongly typed DashboardTelemetry payload.
+ */
+export async function getAdminDashboardTelemetry(): Promise<
+  DashboardTelemetry
+> {
   await requireAdmin();
 
-  // Independent reads run in parallel; a batched $transaction would send them one at a time
-  // (and under READ COMMITTED it gave no stronger snapshot anyway)
+  // Independent reads run in parallel; a batched $transaction would send them
+  // one at a time (and under READ COMMITTED gave no stronger snapshot anyway).
   const [
     activeChallengesCount,
     upcomingChallengesCount,
@@ -39,7 +118,7 @@ export async function getAdminDashboardTelemetry() {
     db.action.findMany({
       take: 10,
       orderBy: { createdAt: "desc" },
-      // imageUrl holds inline base64 photos (MBs per row) and is never shown here
+      // imageUrl holds inline base64 photos (MBs per row), never shown here
       omit: { imageUrl: true },
       include: {
         user: {
@@ -74,8 +153,7 @@ export async function getAdminDashboardTelemetry() {
     }),
   ]);
 
-  // Fetch profiles for the top points users
-  const topUserIds = topUserPoints.map((p) => p.userId);
+  const topUserIds = topUserPoints.map((entry) => entry.userId);
   const topUsers =
     topUserIds.length > 0
       ? await db.user.findMany({
@@ -90,18 +168,28 @@ export async function getAdminDashboardTelemetry() {
         })
       : [];
 
-  const userMap = new Map(topUsers.map((u) => [u.id, u]));
+  const userMap = new Map(
+    topUsers.map((userRecord) => [userRecord.id, userRecord]),
+  );
 
   const totalPointsEarned = pointsAggregate._sum?.points ?? 0;
-  const avgPointsPerUser = activeUsersCount > 0 ? Math.round(totalPointsEarned / activeUsersCount) : 0;
+  const avgPointsPerUser =
+    activeUsersCount > 0
+      ? Math.round(totalPointsEarned / activeUsersCount)
+      : 0;
   const estimatedCO2 = Math.round(totalActionsTaken * 0.27);
-  const departmentsCount = departmentCountRaw > 0 ? departmentCountRaw : distinctLegacyDepts.length;
+  const departmentsCount =
+    departmentCountRaw > 0
+      ? departmentCountRaw
+      : distinctLegacyDepts.length;
 
-  // Completion rate: ratio of actions logged to expected participant goals (5 actions per active user baseline)
+  // Completion rate: actions logged vs expected baseline (5 per active user)
   const targetActions = Math.max(activeUsersCount * 5, 1);
-  const completionRate = Math.min(100, Math.round((totalActionsTaken / targetActions) * 100));
+  const completionRate = Math.min(
+    100,
+    Math.round((totalActionsTaken / targetActions) * 100),
+  );
 
-  // Top 5 Leaderboard with relative percentage to rank 1
   const maxPoints = topUserPoints[0]?._sum?.points ?? 1;
   const leaderboard = topUserPoints.map((item, index) => {
     const user = userMap.get(item.userId);
@@ -111,36 +199,38 @@ export async function getAdminDashboardTelemetry() {
       id: item.userId,
       name: user?.name ?? "Participant",
       role: user?.role ?? "GENERAL_USER",
-      department: user?.department?.name ?? user?.departmentName ?? "Individual",
+      department:
+        user?.department?.name ?? user?.departmentName ?? "Individual",
       points,
       pct: maxPoints > 0 ? Math.round((points / maxPoints) * 100) : 0,
     };
   });
 
-  // Category Distribution across all 5 official categories
-  const getCount = (val: unknown): number => {
-    if (typeof val === "number") return val;
-    if (val && typeof val === "object" && "id" in val) {
-      return Number((val as { id?: number }).id ?? 0);
-    }
-    return 0;
-  };
-
-  const totalCategoryActions = categoryGroupCounts.reduce((acc, c) => acc + getCount(c._count), 0);
-  const categoryDistribution = Object.values(ActionCategory).map((category) => {
-    const found = categoryGroupCounts.find((c) => c.category === category);
-    const count = getCount(found?._count);
-    const pct = totalCategoryActions > 0 ? Math.round((count / totalCategoryActions) * 100) : 0;
-    const meta = CATEGORY_CONFIG[category];
-    return {
-      category,
-      label: meta.label,
-      color: meta.color,
-      badge: meta.badge,
-      count,
-      pct,
-    };
-  });
+  const totalCategoryActions = categoryGroupCounts.reduce(
+    (acc, group) => acc + extractGroupCount(group._count),
+    0,
+  );
+  const categoryDistribution = Object.values(ActionCategory).map(
+    (category) => {
+      const found = categoryGroupCounts.find(
+        (group) => group.category === category,
+      );
+      const count = extractGroupCount(found?._count);
+      const pct =
+        totalCategoryActions > 0
+          ? Math.round((count / totalCategoryActions) * 100)
+          : 0;
+      const meta = CATEGORY_CONFIG[category];
+      return {
+        category,
+        label: meta.label,
+        color: meta.color,
+        badge: meta.badge,
+        count,
+        pct,
+      };
+    },
+  );
 
   return {
     kpis: {
@@ -158,11 +248,15 @@ export async function getAdminDashboardTelemetry() {
     categoryDistribution,
     recentActions: recentActions.map((action) => {
       const meta = CATEGORY_CONFIG[action.category];
+      const userDept =
+        action.user.department?.name ??
+        action.user.departmentName ??
+        "Individual";
       return {
         id: action.id,
         userId: action.user.id,
         userName: action.user.name,
-        userDepartment: action.user.department?.name ?? action.user.departmentName ?? "Individual",
+        userDepartment: userDept,
         actionType: action.actionType,
         category: action.category,
         label: meta?.label ?? action.category,

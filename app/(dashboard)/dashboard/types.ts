@@ -1,34 +1,34 @@
 /**
- * File: types.ts
- * Author: GreenStep Team
- * Created: 2026-05-20
- * Description: Shared TypeScript types for the dashboard client and its
- *   helper modules (challenges, teams, leaderboard, actions, badges).
- * Contact: gurm1658@stthomas.edu
+ * @file Shared TypeScript types and interfaces for the participant dashboard
+ *   client and helper modules (challenges, teams, leaderboard, actions).
  */
 
-export type ChallengeType = { id: string; name: string; code: string };
-
-export type Team = {
+export interface ChallengeType {
   id: string;
   name: string;
-  members: {
+  code: string;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  members: Array<{
     id: string;
     name: string;
     email: string;
     teamId: string | null;
-  }[];
-};
+  }>;
+}
 
-export type LeaderboardTeam = {
+export interface LeaderboardTeam {
   id: string;
   rank: number;
   name: string;
   totalPoints: number;
   memberCount: number;
-};
+}
 
-export type ActionItem = {
+export interface ActionItem {
   id: string;
   actionType: string;
   category: string;
@@ -36,9 +36,9 @@ export type ActionItem = {
   createdAt: string;
   challengeId?: string | null;
   challengeName?: string | null;
-};
+}
 
-export type GlobalActionItem = {
+export interface GlobalActionItem {
   id: string;
   actionType: string;
   points: number;
@@ -46,9 +46,9 @@ export type GlobalActionItem = {
   userName: string;
   challengeId?: string | null;
   challengeName?: string | null;
-};
+}
 
-export type TeamRequestItem = {
+export interface TeamRequestItem {
   id: string;
   name: string;
   message: string | null;
@@ -65,11 +65,12 @@ export type TeamRequestItem = {
     name: string;
     email: string;
   } | null;
-};
+}
 
+// TypeScript interfaces cannot declare string literal unions.
 export type Tab = "home" | "leaderboard" | "activity" | "teams";
 
-export type BadgeCtx = {
+export interface BadgeCtx {
   actionCount: number;
   pts: number;
   streak: number;
@@ -80,4 +81,4 @@ export type BadgeCtx = {
   foodCount: number;
   waterCount: number;
   inTop10: boolean;
-};
+}

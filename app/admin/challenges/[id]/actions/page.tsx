@@ -3,7 +3,7 @@
  * @author Uyen Thy Duong
  * @date Fall 2026
  * @purpose Admin challenge action configuration page with strict One-Way Flow
- *   between the centralized Global Action Catalog and isolated challenge actions.
+ *   between Global Action Catalog and isolated challenge actions.
  */
 
 "use client";
@@ -277,7 +277,8 @@ export default function ChallengeActionsPage({
 
         showToast(
           contributeToGlobalOnEdit
-            ? `Updated action and published "${formTitle.trim()}" to Global Catalog.`
+            ? `Updated action and published "${formTitle.trim()}" to ` +
+              "Global Catalog."
             : `Updated isolated action "${formTitle.trim()}".`,
         );
       } else {
@@ -346,7 +347,7 @@ export default function ChallengeActionsPage({
   };
 
   /**
-   * Removes an action from the current challenge without deleting the catalog item.
+   * Removes an action from this challenge without deleting its catalog item.
    */
   const handleDelete = async (): Promise<void> => {
     if (!deleteConfirmAction) {
@@ -376,7 +377,7 @@ export default function ChallengeActionsPage({
   };
 
   /**
-   * One-click attaches an action from the Global Catalog to the active challenge.
+   * One-click attaches an action from the Global Catalog to this challenge.
    *
    * @param catalogItem - Global action to attach
    */
@@ -649,7 +650,8 @@ export default function ChallengeActionsPage({
             <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
               {searchQuery || categoryFilter !== "All"
                 ? "No challenge actions match your search query or filter."
-                : "No actions have been added to this challenge yet. Click 'Add Custom Action' or 'Import from Catalog' to configure activities."}
+                : "No actions added yet. Click 'Add Custom Action' or " +
+                  "'Import from Catalog' to configure activities."}
             </p>
             <button
               type="button"
@@ -710,7 +712,9 @@ export default function ChallengeActionsPage({
                           {isOverridden && (
                             <span
                               className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 ring-1 ring-amber-200"
-                              title={`Catalog base: ${actionItem.basePoints} pts`}
+                              title={
+                                `Catalog base: ${actionItem.basePoints} pts`
+                              }
                             >
                               Override
                             </span>
@@ -733,7 +737,7 @@ export default function ChallengeActionsPage({
                               type="button"
                               onClick={() => handleContributeAction(actionItem)}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
-                              title="Contribute this action to the Global Action Catalog"
+                              title="Publish action to the Global Catalog"
                             >
                               <Sparkles className="w-3 h-3 text-emerald-600" />
                               Contribute
@@ -792,8 +796,10 @@ export default function ChallengeActionsPage({
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {editingAction
-                    ? "Adjust local point value and title overrides for this challenge."
-                    : "Define a new action specifically for this challenge or contribute globally."}
+                    ? "Adjust local point value and title overrides for " +
+                      "this challenge."
+                    : "Define a challenge-specific action or contribute " +
+                      "globally."}
                 </p>
               </div>
               <button
@@ -882,7 +888,7 @@ export default function ChallengeActionsPage({
                   rows={3}
                   value={formDescription}
                   onChange={(event) => setFormDescription(event.target.value)}
-                  placeholder="Briefly explain what qualifies as completing this action..."
+                  placeholder="Briefly explain what qualifies for this action..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>

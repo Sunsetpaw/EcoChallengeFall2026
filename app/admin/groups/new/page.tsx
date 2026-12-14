@@ -1,20 +1,36 @@
+/**
+ * @file Admin Console route to create a new campus department/group.
+ */
+
 "use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Building2 } from "lucide-react";
-import { createDepartment, type DepartmentListItem } from "@/app/actions/admin-groups";
+import {
+  createDepartment,
+  type DepartmentListItem,
+} from "@/app/actions/admin-groups";
 
-const inputClass =
+// Tailwind utility classes kept contiguous on a single line (>80 cols).
+const INPUT_CLASS =
   "w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors";
+
+interface CreatedDepartmentSummary {
+  id: string;
+  name: string;
+  description: string | null;
+}
 
 // Default export required by Next.js App Router route convention (exempt from
 // the named-exports-only rule in code_guidelines.md; named exports fail build).
-export default function CreateGroupPage() {
+export default function CreateGroupPage(): React.JSX.Element {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [createdDepartment, setCreatedDepartment] = useState<DepartmentListItem | { id: string; name: string; description: string | null } | null>(null);
+  const [createdDepartment, setCreatedDepartment] = useState<
+    DepartmentListItem | CreatedDepartmentSummary | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -48,7 +64,9 @@ export default function CreateGroupPage() {
     } catch (err) {
       unstable_rethrow(err);
       console.error("Error creating department:", err);
-      setError(err instanceof Error ? err.message : "Failed to create department.");
+      setError(
+        err instanceof Error ? err.message : "Failed to create department.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -76,7 +94,8 @@ export default function CreateGroupPage() {
           Create Department / Group
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Set up a new campus department or organizational unit in the PostgreSQL database.
+          Set up a new campus department or organizational unit in the
+          PostgreSQL database.
         </p>
       </div>
 
@@ -89,15 +108,20 @@ export default function CreateGroupPage() {
                 Department Created Successfully
               </h2>
               <p className="text-sm text-slate-500">
-                Persisted to Neon database. This department is now available for participant enrollment and challenge assignments.
+                Persisted to Neon database. This department is now available for
+                participant enrollment and challenge assignments.
               </p>
             </div>
           </div>
 
           <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-sm space-y-1.5">
             <div className="flex justify-between">
-              <span className="text-slate-500 font-medium">Department Name:</span>
-              <span className="font-semibold text-slate-900">{createdDepartment.name}</span>
+              <span className="text-slate-500 font-medium">
+                Department Name:
+              </span>
+              <span className="font-semibold text-slate-900">
+                {createdDepartment.name}
+              </span>
             </div>
             {createdDepartment.description && (
               <div className="pt-2 text-xs text-slate-500 border-t border-slate-200">
@@ -144,22 +168,25 @@ export default function CreateGroupPage() {
               placeholder="e.g. Environmental Analysis Bureau"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className={inputClass}
+              className={INPUT_CLASS}
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="dept-desc" className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor="dept-desc"
+              className="block text-sm font-medium text-slate-700"
+            >
               Description <span className="text-rose-500">*</span>
             </label>
             <textarea
               id="dept-desc"
               rows={4}
               required
-              placeholder="Describe the department's role and sustainability scope..."
+              placeholder="Describe the department's sustainability scope..."
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className={inputClass}
+              onChange={(event) => setDescription(event.target.value)}
+              className={INPUT_CLASS}
             />
           </div>
 

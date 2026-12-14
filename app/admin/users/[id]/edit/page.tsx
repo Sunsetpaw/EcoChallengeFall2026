@@ -1,3 +1,7 @@
+/**
+ * @file Legacy admin route for editing mock participant profiles.
+ */
+
 "use client";
 
 import React, { use, useEffect, useState } from "react";
@@ -15,13 +19,15 @@ import {
   updateMockUser,
 } from "../../mock-data";
 
+export interface EditUserPageProps {
+  params: Promise<{ id: string }>;
+}
+
 // Default export required by Next.js App Router route convention (exempt from
 // the named-exports-only rule in code_guidelines.md; named exports fail build).
 export default function EditUserPage({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+}: EditUserPageProps): React.JSX.Element {
   const { id } = use(params);
   const router = useRouter();
 
@@ -77,6 +83,7 @@ export default function EditUserPage({
     }, 900);
   };
 
+  // Tailwind utility classes kept contiguous on a single line (>80 cols).
   const inputClass =
     "w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500";
 
@@ -116,9 +123,12 @@ export default function EditUserPage({
       </Link>
 
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Edit User Profile</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Edit User Profile
+        </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Update account details, role permissions, group assignments, and access status.
+          Update account details, role permissions, group assignments, and
+          access status.
         </p>
       </div>
 

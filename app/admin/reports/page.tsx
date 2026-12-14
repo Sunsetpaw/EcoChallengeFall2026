@@ -1,3 +1,8 @@
+/**
+ * @file Admin Reports route allowing cross-challenge action filtering,
+ *   category chart visualization, and RFC 4180 CSV export.
+ */
+
 "use client";
 
 import React, { useState, useMemo, useEffect, useTransition } from "react";
@@ -23,7 +28,11 @@ import {
   Cell,
 } from "recharts";
 import { CATEGORY_COLORS, CATEGORY_BADGES } from "./mock-data";
-import { getLiveData, getReportChallenges } from "@/app/actions/admin-reports";
+import {
+  getLiveData,
+  getReportChallenges,
+  type LiveReportData,
+} from "@/app/actions/admin-reports";
 
 const CATEGORY_OPTIONS = [
   { value: "TRANSPORT", label: "Transportation" },
@@ -35,16 +44,18 @@ const CATEGORY_OPTIONS = [
 
 // Default export required by Next.js App Router route convention (exempt from
 // the named-exports-only rule in code_guidelines.md; named exports fail build).
-export default function ReportsPage() {
+export default function ReportsPage(): React.JSX.Element {
   const [, startTransition] = useTransition();
   const [mounted, setMounted] = useState(false);
-  const [challenges, setChallenges] = useState<{ id: string; name: string }[]>([]);
+  const [challenges, setChallenges] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
   const [challengeFilter, setChallengeFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [downloadNotice, setDownloadNotice] = useState(false);
-  const [telemetryData, setTelemetryData] = useState<Awaited<ReturnType<typeof getLiveData>>>({
+  const [telemetryData, setTelemetryData] = useState<LiveReportData>({
     categoryBreakdown: [],
     participationRows: [],
   });
@@ -86,15 +97,24 @@ export default function ReportsPage() {
   }, [telemetryData.categoryBreakdown]);
 
   const uniqueParticipantsCount = useMemo(() => {
-    return new Set(telemetryData.participationRows.map((p) => p.userId)).size;
+    return new Set(
+      telemetryData.participationRows.map((row) => row.userId),
+    ).size;
   }, [telemetryData.participationRows]);
 
   // Total points in filtered subset
   const totalPoints = useMemo(() => {
-    return telemetryData.participationRows.reduce((acc, p) => acc + p.points, 0);
+    return telemetryData.participationRows.reduce(
+      (acc, row) => acc + row.points,
+      0,
+    );
   }, [telemetryData.participationRows]);
 
-  const hasActiveFilters = challengeFilter !== "All" || categoryFilter !== "All" || dateFrom !== "" || dateTo !== "";
+  const hasActiveFilters =
+    challengeFilter !== "All" ||
+    categoryFilter !== "All" ||
+    dateFrom !== "" ||
+    dateTo !== "";
 
   const handleResetFilters = () => {
     setChallengeFilter("All");
@@ -105,8 +125,12 @@ export default function ReportsPage() {
 
   const handleExportCsv = () => {
     const params = new URLSearchParams({ type: "participation" });
-    if (challengeFilter && challengeFilter !== "All") params.set("challengeId", challengeFilter);
-    if (categoryFilter && categoryFilter !== "All") params.set("category", categoryFilter);
+    if (challengeFilter && challengeFilter !== "All") {
+      params.set("challengeId", challengeFilter);
+    }
+    if (categoryFilter && categoryFilter !== "All") {
+      params.set("category", categoryFilter);
+    }
     if (dateFrom) params.set("startDate", dateFrom);
     if (dateTo) params.set("endDate", dateTo);
 
@@ -131,7 +155,8 @@ export default function ReportsPage() {
             Participation Reports & Analytics
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Cross-challenge participation report with filterable records, category charts, and CSV export.
+            Cross-challenge participation report with filterable records,
+            category charts, and CSV export.
           </p>
         </div>
       </div>
@@ -139,7 +164,9 @@ export default function ReportsPage() {
       {downloadNotice && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>Exporting filtered records from <strong>/api/export/csv</strong>...</span>
+          <span>
+            Exporting filtered records from <strong>/api/export/csv</strong>...
+          </span>
         </div>
       )}
 
@@ -295,15 +322,23 @@ export default function ReportsPage() {
           <div className="border-b border-slate-100 pb-3 mb-4">
             <h2 className="text-base font-bold text-slate-900">Actions by Category</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Breakdown of action completions by sustainability category in the current filtered set.
+              Breakdown of action completions by sustainability category in the
+              current filtered set.
             </p>
           </div>
 
           {mounted ? (
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 20, left: -10, bottom: 30 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                <BarChart
+                  data={chartData}
+                  margin={{ top: 10, right: 20, left: -10, bottom: 30 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="#E2E8F0"
+                  />
                   <XAxis
                     dataKey="name"
                     tick={{ fontSize: 11, fill: "#64748B" }}
@@ -312,7 +347,10 @@ export default function ReportsPage() {
                     interval={0}
                     height={50}
                   />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#64748B" }} />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 12, fill: "#64748B" }}
+                  />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "#FFFFFF",
@@ -343,7 +381,11 @@ export default function ReportsPage() {
         <div className="p-5 border-b border-slate-200 flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Results ({telemetryData.participationRows.length} {telemetryData.participationRows.length === 1 ? "record" : "records"})
+              Results ({telemetryData.participationRows.length}{" "}
+              {telemetryData.participationRows.length === 1
+                ? "record"
+                : "records"}
+              )
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Detailed event completions matching the selected criteria.
@@ -400,7 +442,8 @@ export default function ReportsPage() {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ${
-                        CATEGORY_BADGES[p.category] || "bg-slate-100 text-slate-700 ring-slate-200"
+                        CATEGORY_BADGES[p.category] ||
+                        "bg-slate-100 text-slate-700 ring-slate-200"
                       }`}
                     >
                       {p.category}
@@ -416,8 +459,12 @@ export default function ReportsPage() {
               ))}
               {telemetryData.participationRows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-sm text-slate-500">
-                    No records match your filters. Try resetting the challenge or date filters above.
+                  <td
+                    colSpan={6}
+                    className="px-6 py-12 text-center text-sm text-slate-500"
+                  >
+                    No records match your filters. Try resetting the challenge
+                    or date filters above.
                   </td>
                 </tr>
               )}

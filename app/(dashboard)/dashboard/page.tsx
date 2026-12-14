@@ -1,25 +1,23 @@
 /**
  * @file app/(dashboard)/dashboard/page.tsx
  * @description Server Component entrypoint for the participant dashboard.
- * Resolves user identity, ensures global challenge enrollment, and passes
- * scoped team memberships and initial streak stats to DashboardClient.
+ *   Resolves user identity, ensures global challenge enrollment, and passes
+ *   scoped team memberships and initial streak stats to DashboardClient.
  */
 
+import React from "react";
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/authz";
-import { UserStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { GLOBAL_CHALLENGE_ID } from "@/lib/constants";
 import { ensureGlobalChallengeExists } from "@/lib/global-challenge";
+import { resolveOrCreateDashboardUser } from "@/lib/users";
 import { DashboardClient } from "./DashboardClient";
 
-/**
- * Server Component rendering the participant dashboard.
- *
- * @returns DashboardClient component hydrated with user metadata.
- */
-export default async function DashboardPage() {
+// Default export required by Next.js App Router route convention (exempt from
+// the named-exports-only rule in code_guidelines.md; named exports fail build).
+export default async function DashboardPage(): Promise<React.JSX.Element> {
   const user = await currentUser();
 
   if (!user) {
@@ -31,72 +29,13 @@ export default async function DashboardPage() {
     redirect("/sign-in");
   }
 
-  const userInclude = {
-    teams: {
-      include: { team: { select: { id: true, challengeId: true } } },
-    },
-    challenges: {
-      where: { challengeId: GLOBAL_CHALLENGE_ID },
-      select: { id: true },
-    },
-  } as const;
-
-  const existingByClerkId = await db.user.findUnique({
-    where: { clerkId: user.id },
-    include: userInclude,
-  });
-
-  const targetName = user.firstName || "User";
-
-  const dbUser = existingByClerkId
-    ? existingByClerkId.email !== email || existingByClerkId.name !== targetName
-      ? await db.user.update({
-          where: { id: existingByClerkId.id },
-          data: {
-            email,
-            name: targetName,
-          },
-          include: userInclude,
-        })
-      : existingByClerkId
-    : await (async () => {
-        const existingByEmail = await db.user.findUnique({
-          where: { email },
-          include: userInclude,
-        });
-
-        // Pre-created rows (bulk invites, /join) already hold the department; linking here
-        // attaches the Clerk account and turns the pending invitee into an active participant
-        if (existingByEmail) {
-          return db.user.update({
-            where: { id: existingByEmail.id },
-            data: {
-              clerkId: user.id,
-              email,
-              name: targetName,
-              ...(existingByEmail.status === UserStatus.INVITED && {
-                status: UserStatus.ACTIVE,
-              }),
-            },
-            include: userInclude,
-          });
-        }
-
-        return db.user.create({
-          data: {
-            clerkId: user.id,
-            email,
-            name: targetName,
-          },
-          include: userInclude,
-        });
-      })();
+  const dbUser = await resolveOrCreateDashboardUser(user, email);
 
   if (!dbUser.onboarded) {
     redirect("/onboarding");
   }
 
-  // Ensure user is enrolled in the global challenge only if not already enrolled
+  // Ensure user is enrolled in the global challenge only if not already joined
   const isEnrolledInGlobal = dbUser.challenges.length > 0;
   if (!isEnrolledInGlobal) {
     await ensureGlobalChallengeExists();
@@ -112,15 +51,16 @@ export default async function DashboardPage() {
     });
   }
 
+  const targetName = user.firstName || "User";
   // Pass all team memberships so the client can derive the active team
   // based on whichever challenge is currently selected.
   const teamMemberships = dbUser.teams.map(
-    (m: {
+    (membership: {
       teamId: string;
       team: { id: string; challengeId: string | null };
     }) => ({
-      teamId: m.teamId,
-      challengeId: m.team.challengeId,
+      teamId: membership.teamId,
+      challengeId: membership.team.challengeId,
     }),
   );
 

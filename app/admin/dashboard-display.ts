@@ -1,8 +1,19 @@
+/**
+ * @file Shared Admin Console action category metadata and compact relative time
+ *   formatting helpers.
+ */
+
 import type { ActionCategory } from "@prisma/client";
+
+export interface AdminCategoryDisplayMeta {
+  label: string;
+  color: string;
+  badge: string;
+}
 
 export const CATEGORY_CONFIG: Record<
   ActionCategory,
-  { label: string; color: string; badge: string }
+  AdminCategoryDisplayMeta
 > = {
   TRANSPORT: {
     label: "Transportation",
@@ -31,6 +42,12 @@ export const CATEGORY_CONFIG: Record<
   },
 };
 
+/**
+ * Formats a Date or ISO timestamp into a short relative admin display label.
+ *
+ * @param dateInput - Date instance or ISO timestamp string.
+ * @returns Compact relative label (e.g. "just now", "5m ago") or short date.
+ */
 export function formatTimeAgo(dateInput: Date | string): string {
   const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
   const now = new Date();

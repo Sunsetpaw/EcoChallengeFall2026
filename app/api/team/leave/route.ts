@@ -1,9 +1,24 @@
-import { auth } from "@clerk/nextjs/server";
-import { db } from "@/lib/db";
-import { DEACTIVATED_IN_CHALLENGE_MESSAGE, isDeactivatedInChallenge } from "@/lib/participation";
-import { NextResponse } from "next/server";
+/**
+ * @file app/api/team/leave/route.ts
+ * @description API endpoint removing an active participant from a team while
+ *   blocking deactivated users from altering team totals.
+ */
 
-export async function DELETE(req: Request) {
+import { auth } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import {
+  DEACTIVATED_IN_CHALLENGE_MESSAGE,
+  isDeactivatedInChallenge,
+} from "@/lib/participation";
+
+/**
+ * Handles DELETE requests removing the signed-in user from a team.
+ *
+ * @param req - Incoming HTTP request with `{ teamId }`.
+ * @returns JSON `{ success: true, teamId, challengeId }` or error status.
+ */
+export async function DELETE(req: Request): Promise<NextResponse> {
   try {
     const { userId } = await auth();
     if (!userId) {
@@ -25,10 +40,7 @@ export async function DELETE(req: Request) {
 
     const membership = await db.teamMember.findUnique({
       where: {
-        userId_teamId: {
-          userId: user.id,
-          teamId,
-        },
+        userId_teamId: { userId: user.id, teamId },
       },
       include: {
         team: { select: { id: true, name: true, challengeId: true } },
@@ -42,17 +54,20 @@ export async function DELETE(req: Request) {
       );
     }
 
-    // Deactivated participants stay on their team so its totals don't change
-    if (membership.team.challengeId && (await isDeactivatedInChallenge(user.id, membership.team.challengeId))) {
-      return NextResponse.json({ error: DEACTIVATED_IN_CHALLENGE_MESSAGE }, { status: 403 });
+    // Deactivated participants stay on their team so its totals stay intact.
+    if (
+      membership.team.challengeId &&
+      (await isDeactivatedInChallenge(user.id, membership.team.challengeId))
+    ) {
+      return NextResponse.json(
+        { error: DEACTIVATED_IN_CHALLENGE_MESSAGE },
+        { status: 403 },
+      );
     }
 
     await db.teamMember.delete({
       where: {
-        userId_teamId: {
-          userId: user.id,
-          teamId,
-        },
+        userId_teamId: { userId: user.id, teamId },
       },
     });
 
