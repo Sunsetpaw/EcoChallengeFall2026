@@ -1,15 +1,27 @@
-// Form fields shared by the New Challenge and Edit Challenge pages.
-// Rendered inside client components (both pages manage form state), so no "use client" needed here.
+/**
+ * @file Shared challenge form fields rendered by New Challenge and Edit
+ *   Challenge client pages.
+ */
+
+// Rendered inside client components so no "use client" directive is needed here.
 import React from "react";
 import type { ChallengeFormField } from "@/app/actions/admin-challenges";
 
-export const CHALLENGE_CATEGORIES = ["Campus-wide", "Transportation", "Energy", "Waste", "Food", "Water"];
+export const CHALLENGE_CATEGORIES = [
+  "Campus-wide",
+  "Transportation",
+  "Energy",
+  "Waste",
+  "Food",
+  "Water",
+];
 
 export const DEFAULT_THEME_COLOR = "#10B981";
 
+// Derived Partial<Record<...>> utility alias cannot be written as interface.
 export type ChallengeFormErrors = Partial<Record<ChallengeFormField, string>>;
 
-export type ChallengeFormValues = {
+export interface ChallengeFormValues {
   name: string;
   category: string;
   departmentId: string;
@@ -17,7 +29,7 @@ export type ChallengeFormValues = {
   endDate: string;
   themeColor: string;
   description: string;
-};
+}
 
 export const EMPTY_CHALLENGE_VALUES: ChallengeFormValues = {
   name: "",
@@ -29,22 +41,41 @@ export const EMPTY_CHALLENGE_VALUES: ChallengeFormValues = {
   description: "",
 };
 
-const inputBaseClass =
+// Tailwind utility classes kept contiguous on a single line (>80 cols).
+const INPUT_BASE_CLASS =
   "mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500";
 
-export function inputClass(error: string | undefined) {
-  return inputBaseClass + (error ? " border-red-400" : " border-slate-300");
+/**
+ * Builds the Tailwind border class for an input field based on error state.
+ *
+ * @param error - Validation error string, if any.
+ * @returns Combined Tailwind CSS class string.
+ */
+export function inputClass(error: string | undefined): string {
+  return INPUT_BASE_CLASS + (error ? " border-red-400" : " border-slate-300");
 }
 
-type ChallengeFormFieldsProps = {
+export interface ChallengeFormFieldsProps {
   values: ChallengeFormValues;
   onChange: (field: keyof ChallengeFormValues, value: string) => void;
   errors: ChallengeFormErrors;
-  departments: { id: string; name: string }[];
-};
+  departments: Array<{ id: string; name: string }>;
+}
 
-export function ChallengeFormFields({ values, onChange, errors, departments }: ChallengeFormFieldsProps) {
-  // A cloned or older challenge may use a category outside the standard list; keep it selectable
+/**
+ * Renders shared challenge metadata inputs (name, category, department, dates,
+ * theme color, and description).
+ *
+ * @param props - Controlled field values, change callback, errors, and options.
+ * @returns Challenge input fields JSX fragment.
+ */
+export function ChallengeFormFields({
+  values,
+  onChange,
+  errors,
+  departments,
+}: ChallengeFormFieldsProps): React.JSX.Element {
+  // Keep older/cloned custom category values selectable in the dropdown
   const categoryOptions =
     values.category && !CHALLENGE_CATEGORIES.includes(values.category)
       ? [...CHALLENGE_CATEGORIES, values.category]
@@ -117,6 +148,7 @@ export function ChallengeFormFields({ values, onChange, errors, departments }: C
 
         <Field label="Theme Color" error={errors.themeColor}>
           <div className="mt-1 flex items-center gap-3">
+            {/* Tailwind utility classes kept contiguous on single lines. */}
             <input
               type="color"
               name="themeColor"
@@ -124,7 +156,9 @@ export function ChallengeFormFields({ values, onChange, errors, departments }: C
               onChange={(event) => onChange("themeColor", event.target.value)}
               className="h-9 w-14 cursor-pointer rounded border border-slate-300 bg-white"
             />
-            <span className="font-mono text-sm text-slate-500">{values.themeColor.toUpperCase()}</span>
+            <span className="font-mono text-sm text-slate-500">
+              {values.themeColor.toUpperCase()}
+            </span>
           </div>
         </Field>
       </div>
@@ -135,7 +169,7 @@ export function ChallengeFormFields({ values, onChange, errors, departments }: C
           rows={4}
           value={values.description}
           onChange={(event) => onChange("description", event.target.value)}
-          placeholder="Describe the rules, motivations, and impact goals of this challenge..."
+          placeholder="Describe rules, motivations, and goals for this challenge..."
           className={inputClass(errors.description)}
         />
       </Field>
@@ -143,18 +177,26 @@ export function ChallengeFormFields({ values, onChange, errors, departments }: C
   );
 }
 
-type FieldProps = {
+export interface FieldProps {
   label: string;
   error: string | undefined;
   children: React.ReactNode;
-};
+}
 
-export function Field(props: FieldProps) {
+/**
+ * Labeled form field wrapper displaying an optional inline validation error.
+ *
+ * @param props - Field label, input children, and optional error string.
+ * @returns Labeled form wrapper element.
+ */
+export function Field(props: FieldProps): React.JSX.Element {
   return (
     <label className="block">
       <span className="text-sm font-medium text-slate-700">{props.label}</span>
       {props.children}
-      {props.error && <span className="mt-1 block text-xs text-red-600">{props.error}</span>}
+      {props.error && (
+        <span className="mt-1 block text-xs text-red-600">{props.error}</span>
+      )}
     </label>
   );
 }

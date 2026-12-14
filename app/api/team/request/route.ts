@@ -1,10 +1,22 @@
+/**
+ * @file app/api/team/request/route.ts
+ * @description API endpoints for viewing and submitting challenge-scoped
+ *   participant team creation requests.
+ */
+
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { isCurrentUserAdmin } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { createTeamRequest } from "@/lib/team-requests";
 
-export async function GET(req: Request) {
+/**
+ * Handles GET requests returning team creation requests scoped to a challenge.
+ *
+ * @param req - Incoming HTTP request with challengeId and optional scope="all".
+ * @returns JSON array of matching TeamRequest records.
+ */
+export async function GET(req: Request): Promise<NextResponse> {
   try {
     const { userId } = await auth();
     if (!userId) {
@@ -15,7 +27,10 @@ export async function GET(req: Request) {
     const challengeId = searchParams.get("challengeId");
     const scope = searchParams.get("scope");
     if (!challengeId) {
-      return NextResponse.json({ error: "challengeId is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "challengeId is required" },
+        { status: 400 },
+      );
     }
 
     const user = await db.user.findUnique({
@@ -62,7 +77,13 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+/**
+ * Handles POST requests creating a new pending team request.
+ *
+ * @param req - Incoming HTTP request with `{ challengeId, name, message }`.
+ * @returns JSON payload of the created TeamRequest or error status.
+ */
+export async function POST(req: Request): Promise<NextResponse> {
   try {
     const { userId } = await auth();
     if (!userId) {

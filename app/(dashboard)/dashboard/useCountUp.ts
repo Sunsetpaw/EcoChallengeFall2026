@@ -1,21 +1,18 @@
 /**
- * File: useCountUp.ts
- * Author: GreenStep Team
- * Created: 2026-05-20
- * Description: React hook that animates a number from its previous value to a
- *   new target using requestAnimationFrame, respecting reduced-motion.
- * Contact: gurm1658@stthomas.edu
+ * @file React hook animating a numeric display value smoothly toward updates
+ *   via requestAnimationFrame while respecting prefers-reduced-motion.
  */
 
 import { useEffect, useState } from "react";
 
 /**
  * Animates a numeric value toward a target over a fixed duration.
- * @param value The target value to count toward.
- * @param duration Animation length in milliseconds (default 900).
+ *
+ * @param value - Target value to count toward.
+ * @param duration - Animation length in milliseconds (default 900).
  * @returns The current animated value to render.
  */
-export function useCountUp(value: number, duration = 900) {
+export function useCountUp(value: number, duration = 900): number {
   const [displayValue, setDisplayValue] = useState(value);
 
   useEffect(() => {
@@ -43,7 +40,7 @@ export function useCountUp(value: number, duration = 900) {
     let frameId = 0;
     const startTime = performance.now();
 
-    function tick(now: number) {
+    function tick(now: number): void {
       const progress = Math.min((now - startTime) / duration, 1);
       const easedProgress = 1 - Math.pow(1 - progress, 3);
       setDisplayValue(Math.round(startValue + change * easedProgress));

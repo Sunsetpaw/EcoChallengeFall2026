@@ -1,3 +1,8 @@
+/**
+ * @file Admin Global Action Catalog management page supporting search, sorting,
+ *   category filtering, creation, editing, and SuperAdmin deletion.
+ */
+
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
@@ -29,22 +34,95 @@ import {
 } from "@/app/actions/admin-actions";
 import { getViewerIsSuperAdmin } from "@/app/actions/admin-session";
 
-const CATEGORY_COLORS: Record<string, { bg: string; text: string; ring: string; icon: React.ElementType }> = {
-  TRANSPORT: { bg: "bg-blue-50", text: "text-blue-700", ring: "ring-blue-200", icon: Bike },
-  WATER: { bg: "bg-cyan-50", text: "text-cyan-700", ring: "ring-cyan-200", icon: Droplets },
-  ENERGY: { bg: "bg-amber-50", text: "text-amber-700", ring: "ring-amber-200", icon: Zap },
-  RECYCLING: { bg: "bg-emerald-50", text: "text-emerald-700", ring: "ring-emerald-200", icon: Recycle },
-  FOOD: { bg: "bg-purple-50", text: "text-purple-700", ring: "ring-purple-200", icon: Salad },
-  Transportation: { bg: "bg-blue-50", text: "text-blue-700", ring: "ring-blue-200", icon: Bike },
-  Water: { bg: "bg-cyan-50", text: "text-cyan-700", ring: "ring-cyan-200", icon: Droplets },
-  Energy: { bg: "bg-amber-50", text: "text-amber-700", ring: "ring-amber-200", icon: Zap },
-  Waste: { bg: "bg-emerald-50", text: "text-emerald-700", ring: "ring-emerald-200", icon: Recycle },
-  Food: { bg: "bg-purple-50", text: "text-purple-700", ring: "ring-purple-200", icon: Salad },
-  "Campus-wide": { bg: "bg-slate-50", text: "text-slate-700", ring: "ring-slate-200", icon: Layers },
+interface CategoryColorStyle {
+  bg: string;
+  text: string;
+  ring: string;
+  icon: React.ElementType;
+}
+
+const CATEGORY_COLORS: Record<string, CategoryColorStyle> = {
+  TRANSPORT: {
+    bg: "bg-blue-50",
+    text: "text-blue-700",
+    ring: "ring-blue-200",
+    icon: Bike,
+  },
+  WATER: {
+    bg: "bg-cyan-50",
+    text: "text-cyan-700",
+    ring: "ring-cyan-200",
+    icon: Droplets,
+  },
+  ENERGY: {
+    bg: "bg-amber-50",
+    text: "text-amber-700",
+    ring: "ring-amber-200",
+    icon: Zap,
+  },
+  RECYCLING: {
+    bg: "bg-emerald-50",
+    text: "text-emerald-700",
+    ring: "ring-emerald-200",
+    icon: Recycle,
+  },
+  FOOD: {
+    bg: "bg-purple-50",
+    text: "text-purple-700",
+    ring: "ring-purple-200",
+    icon: Salad,
+  },
+  Transportation: {
+    bg: "bg-blue-50",
+    text: "text-blue-700",
+    ring: "ring-blue-200",
+    icon: Bike,
+  },
+  Water: {
+    bg: "bg-cyan-50",
+    text: "text-cyan-700",
+    ring: "ring-cyan-200",
+    icon: Droplets,
+  },
+  Energy: {
+    bg: "bg-amber-50",
+    text: "text-amber-700",
+    ring: "ring-amber-200",
+    icon: Zap,
+  },
+  Waste: {
+    bg: "bg-emerald-50",
+    text: "text-emerald-700",
+    ring: "ring-emerald-200",
+    icon: Recycle,
+  },
+  Food: {
+    bg: "bg-purple-50",
+    text: "text-purple-700",
+    ring: "ring-purple-200",
+    icon: Salad,
+  },
+  "Campus-wide": {
+    bg: "bg-slate-50",
+    text: "text-slate-700",
+    ring: "ring-slate-200",
+    icon: Layers,
+  },
 };
 
-function getCategoryDisplay(cat: string): { label: string; icon: React.ElementType; style: { bg: string; text: string; ring: string } } {
-  const meta = CATEGORY_COLORS[cat] || { bg: "bg-slate-50", text: "text-slate-700", ring: "ring-slate-200", icon: Layers };
+interface CategoryDisplayMeta {
+  label: string;
+  icon: React.ElementType;
+  style: { bg: string; text: string; ring: string };
+}
+
+function getCategoryDisplay(cat: string): CategoryDisplayMeta {
+  const meta = CATEGORY_COLORS[cat] || {
+    bg: "bg-slate-50",
+    text: "text-slate-700",
+    ring: "ring-slate-200",
+    icon: Layers,
+  };
   let label = cat;
   if (cat === "TRANSPORT") label = "Transportation";
   if (cat === "RECYCLING") label = "Waste & Recycling";
@@ -63,11 +141,12 @@ const CATEGORY_FILTER_OPTIONS = [
   { value: "FOOD", label: "Food" },
 ];
 
+// TypeScript interfaces cannot declare string literal unions.
 type SortOption = "points-desc" | "points-asc" | "title-asc" | "newest";
 
 // Default export required by Next.js App Router route convention (exempt from
 // the named-exports-only rule in code_guidelines.md; named exports fail build).
-export default function ActionCatalogPage() {
+export default function ActionCatalogPage(): React.JSX.Element {
   const [actions, setActions] = useState<GlobalActionItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -77,8 +156,12 @@ export default function ActionCatalogPage() {
 
   // Modal states
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editingAction, setEditingAction] = useState<GlobalActionItem | null>(null);
-  const [deletingAction, setDeletingAction] = useState<GlobalActionItem | null>(null);
+  const [editingAction, setEditingAction] = useState<GlobalActionItem | null>(
+    null,
+  );
+  const [deletingAction, setDeletingAction] = useState<GlobalActionItem | null>(
+    null,
+  );
 
   // Form states for Create/Edit
   const [formTitle, setFormTitle] = useState("");
@@ -106,9 +189,11 @@ export default function ActionCatalogPage() {
     loadActions();
   }, []);
 
-  // Only SuperAdmins may delete; regular admins don't see the delete control at all
+  // Only SuperAdmins may delete; regular admins never see delete buttons
   useEffect(() => {
-    getViewerIsSuperAdmin().then(setIsSuperAdmin).catch(() => setIsSuperAdmin(false));
+    getViewerIsSuperAdmin()
+      .then(setIsSuperAdmin)
+      .catch(() => setIsSuperAdmin(false));
   }, []);
 
   const showToast = (msg: string) => {
@@ -163,7 +248,9 @@ export default function ActionCatalogPage() {
       showToast(`Added "${created.title}" to Global Action Catalog.`);
     } catch (err) {
       unstable_rethrow(err);
-      setFormError(err instanceof Error ? err.message : "Failed to create action.");
+      setFormError(
+        err instanceof Error ? err.message : "Failed to create action.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -200,7 +287,9 @@ export default function ActionCatalogPage() {
       showToast(`Updated "${formTitle}".`);
     } catch (err) {
       unstable_rethrow(err);
-      setFormError(err instanceof Error ? err.message : "Failed to update action.");
+      setFormError(
+        err instanceof Error ? err.message : "Failed to update action.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -229,26 +318,46 @@ export default function ActionCatalogPage() {
   // Filtered and sorted action list
   const filteredActions = useMemo(() => {
     return actions
-      .filter((a) => {
-        if (categoryFilter !== "All" && a.category !== categoryFilter) return false;
+      .filter((actionItem) => {
+        if (
+          categoryFilter !== "All" &&
+          actionItem.category !== categoryFilter
+        ) {
+          return false;
+        }
         if (search.trim()) {
-          const q = search.toLowerCase();
-          return a.title.toLowerCase().includes(q) || a.description.toLowerCase().includes(q);
+          const query = search.toLowerCase();
+          return (
+            actionItem.title.toLowerCase().includes(query) ||
+            actionItem.description.toLowerCase().includes(query)
+          );
         }
         return true;
       })
-      .sort((a, b) => {
-        if (sortBy === "points-desc") return b.points - a.points;
-        if (sortBy === "points-asc") return a.points - b.points;
-        if (sortBy === "title-asc") return a.title.localeCompare(b.title);
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      .sort((first, second) => {
+        if (sortBy === "points-desc") return second.points - first.points;
+        if (sortBy === "points-asc") return first.points - second.points;
+        if (sortBy === "title-asc") {
+          return first.title.localeCompare(second.title);
+        }
+        return (
+          new Date(second.createdAt).getTime() -
+          new Date(first.createdAt).getTime()
+        );
       });
   }, [actions, search, categoryFilter, sortBy]);
 
   // Aggregate stats
-  const totalPoints = useMemo(() => actions.reduce((sum, a) => sum + a.points, 0), [actions]);
-  const avgPoints = actions.length > 0 ? Math.round(totalPoints / actions.length) : 0;
-  const categoriesCount = useMemo(() => new Set(actions.map((a) => a.category)).size, [actions]);
+  const totalPoints = useMemo(
+    () => actions.reduce((sum, actionItem) => sum + actionItem.points, 0),
+    [actions],
+  );
+  const avgPoints =
+    actions.length > 0 ? Math.round(totalPoints / actions.length) : 0;
+  const categoriesCount = useMemo(
+    () => new Set(actions.map((actionItem) => actionItem.category)).size,
+    [actions],
+  );
 
   return (
     <div className="space-y-6">
@@ -267,7 +376,9 @@ export default function ActionCatalogPage() {
             Global Action Catalog
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Master library of reusable sustainability actions. Admins can bundle these into challenge templates or attach them directly to active sprints.
+            Master library of reusable sustainability actions. Admins can
+            bundle these into challenge templates or attach them directly to
+            active sprints.
           </p>
         </div>
 
@@ -370,7 +481,8 @@ export default function ActionCatalogPage() {
                 className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors shrink-0 ${
                   active
                     ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 " +
+                      "hover:text-slate-900"
                 }`}
               >
                 {cat.label}
@@ -427,7 +539,8 @@ export default function ActionCatalogPage() {
 
                 <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                   <span>
-                    Linked in <strong>{act.challengeCount ?? 0}</strong> challenges
+                    Linked in <strong>{act.challengeCount ?? 0}</strong>{" "}
+                    challenges
                   </span>
                   <div className="flex items-center gap-1">
                     <button
@@ -518,7 +631,11 @@ export default function ActionCatalogPage() {
                     type="number"
                     min="1"
                     value={formPoints}
-                    onChange={(e) => setFormPoints(Math.max(1, parseInt(e.target.value) || 1))}
+                    onChange={(event) =>
+                      setFormPoints(
+                        Math.max(1, parseInt(event.target.value) || 1),
+                      )
+                    }
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   />
                 </div>
@@ -532,7 +649,7 @@ export default function ActionCatalogPage() {
                   rows={3}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Describe what participants must do to earn these points..."
+                  placeholder="Describe what earns these points..."
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 />
               </div>
@@ -620,7 +737,11 @@ export default function ActionCatalogPage() {
                     type="number"
                     min="1"
                     value={formPoints}
-                    onChange={(e) => setFormPoints(Math.max(1, parseInt(e.target.value) || 1))}
+                    onChange={(event) =>
+                      setFormPoints(
+                        Math.max(1, parseInt(event.target.value) || 1),
+                      )
+                    }
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   />
                 </div>
@@ -671,8 +792,9 @@ export default function ActionCatalogPage() {
               Delete Global Action
             </h2>
             <p className="text-xs text-slate-500 text-center mt-1.5 leading-relaxed">
-              Are you sure you want to remove &ldquo;{deletingAction.title}&rdquo; from the catalog?
-              Challenges that currently attach this action will have it unlinked.
+              Are you sure you want to remove &ldquo;{deletingAction.title}
+              &rdquo; from the catalog? Challenges that currently attach this
+              action will have it unlinked.
             </p>
 
             <div className="mt-6 flex items-center justify-center gap-3">

@@ -1,10 +1,18 @@
+/**
+ * @file Server actions for managing Admin Console departments (campus groups),
+ *   department memberships, and pending team creation requests.
+ */
+
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
+import { User } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAdmin, requireSuperAdmin } from "@/lib/authz";
-import { reviewTeamRequest as reviewTeamRequestRecord } from "@/lib/team-requests";
+import {
+  reviewTeamRequest as reviewTeamRequestRecord,
+} from "@/lib/team-requests";
 
 export interface DepartmentListItem {
   id: string;
@@ -65,19 +73,71 @@ export interface TeamRequestItem {
   };
 }
 
-type CreateDepartmentInput = {
+export interface DepartmentCandidate {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface CreateDepartmentInput {
   name: string;
   description?: string | null;
-};
+}
 
-type ReviewTeamRequestInput = {
+export interface ReviewTeamRequestInput {
   requestId: string;
   action: "APPROVE" | "REJECT";
-};
+}
+
+export interface MutationResult {
+  error?: string;
+}
+
+export interface CreateDepartmentResult {
+  department?: {
+    id: string;
+    name: string;
+    description: string | null;
+  };
+  error?: string;
+}
 
 /**
- * Fetch all departments with user and challenge counts, active challenge name,
+ * Wraps mutation logic to return `{ error }` rather than opaque production
+ * Next.js server errors.
+ *
+ * @param fn - Async operation to execute.
+ * @returns Empty object on success or `{ error }` message.
+ */
+async function toResult(fn: () => Promise<void>): Promise<MutationResult> {
+  try {
+    await fn();
+    return {};
+  } catch (err) {
+    console.error(err);
+    return {
+      error: err instanceof Error ? err.message : "Something went wrong",
+    };
+  }
+}
+
+/**
+ * Resolves the signed-in Prisma User record for audit log attribution.
+ *
+ * @returns Matching User record or null if unavailable.
+ */
+async function findActor(): Promise<User | null> {
+  const { userId: clerkUserId } = await auth();
+  return clerkUserId
+    ? db.user.findUnique({ where: { clerkId: clerkUserId } })
+    : null;
+}
+
+/**
+ * Fetches all departments with user/challenge counts, active challenge name,
  * and aggregated points earned by members.
+ *
+ * @returns Ordered list of DepartmentListItem objects.
  */
 export async function getAdminDepartments(): Promise<DepartmentListItem[]> {
   await requireAdmin();
@@ -98,17 +158,18 @@ export async function getAdminDepartments(): Promise<DepartmentListItem[]> {
       orderBy: { name: "asc" },
     });
 
-    // Calculate total points for all users grouped by user ID
     const pointSums = await db.action.groupBy({
       by: ["userId"],
       _sum: { points: true },
     });
-    const pointsByUser = new Map(pointSums.map((p) => [p.userId, p._sum.points ?? 0]));
+    const pointsByUser = new Map(
+      pointSums.map((entry) => [entry.userId, entry._sum.points ?? 0]),
+    );
 
     return departments.map((dept) => {
       const totalPoints = dept.users.reduce(
-        (sum, u) => sum + (pointsByUser.get(u.id) ?? 0),
-        0
+        (sum, member) => sum + (pointsByUser.get(member.id) ?? 0),
+        0,
       );
       return {
         id: dept.id,
@@ -129,9 +190,14 @@ export async function getAdminDepartments(): Promise<DepartmentListItem[]> {
 }
 
 /**
- * Fetch single department detail with full roster, direct profile links, and live metrics.
+ * Fetches a single department detail with full roster and live metrics.
+ *
+ * @param id - Department ID.
+ * @returns DepartmentDetailItem or null if not found.
  */
-export async function getAdminDepartment(id: string): Promise<DepartmentDetailItem | null> {
+export async function getAdminDepartment(
+  id: string,
+): Promise<DepartmentDetailItem | null> {
   await requireAdmin();
 
   try {
@@ -161,7 +227,7 @@ export async function getAdminDepartment(id: string): Promise<DepartmentDetailIt
 
     if (!department) return null;
 
-    const userIds = department.users.map((u) => u.id);
+    const userIds = department.users.map((member) => member.id);
     const pointSum =
       userIds.length > 0
         ? await db.action.aggregate({
@@ -171,7 +237,9 @@ export async function getAdminDepartment(id: string): Promise<DepartmentDetailIt
         : { _sum: { points: 0 } };
 
     const activeChallenge =
-      department.challenges.find((c) => c.status === "ACTIVE")?.name ?? null;
+      department.challenges.find(
+        (challenge) => challenge.status === "ACTIVE",
+      )?.name ?? null;
 
     return {
       id: department.id,
@@ -183,13 +251,13 @@ export async function getAdminDepartment(id: string): Promise<DepartmentDetailIt
       challengesCount: department._count.challenges,
       totalPoints: pointSum._sum.points ?? 0,
       challenges: department.challenges,
-      users: department.users.map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        role: u.role,
-        streak: u.streak,
-        actionsLogged: u._count.actions,
+      users: department.users.map((member) => ({
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        role: member.role,
+        streak: member.streak,
+        actionsLogged: member._count.actions,
       })),
       _count: department._count,
     };
@@ -200,7 +268,9 @@ export async function getAdminDepartment(id: string): Promise<DepartmentDetailIt
 }
 
 /**
- * Fetch all pending team creation requests.
+ * Fetches all pending team creation requests.
+ *
+ * @returns List of pending TeamRequestItem records.
  */
 export async function getPendingTeamRequests(): Promise<TeamRequestItem[]> {
   await requireAdmin();
@@ -235,12 +305,13 @@ export async function getPendingTeamRequests(): Promise<TeamRequestItem[]> {
 export const getPendingTeamRequest = getPendingTeamRequests;
 
 /**
- * Approve or reject a pending team request from the admin console.
+ * Approves or rejects a pending team request from the admin console.
  *
- * @returns An empty object on success, or `{ error }` with a client-safe message.
+ * @param input - Request ID and APPROVE/REJECT decision.
+ * @returns Empty object on success or `{ error }` message.
  *
- * Intent: The reviewer always comes from the signed-in session, never from the client, and
- * the shared lib/team-requests logic (also used by the PATCH API) writes the audit log.
+ * Intent: Reviewer comes strictly from the active Clerk session; shared logic
+ * in `lib/team-requests` persists the ActivityLog audit trail.
  */
 export async function reviewTeamRequest({
   requestId,
@@ -258,13 +329,14 @@ export async function reviewTeamRequest({
 }
 
 /**
- * Create a new Department record in PostgreSQL.
+ * Creates a new Department record in PostgreSQL.
  *
- * @returns The new department, or `{ error }` with a client-safe message (thrown messages are hidden in production).
+ * @param input - Department name and optional description.
+ * @returns The created department or `{ error }` with a client-safe message.
  */
 export async function createDepartment(
-  input: CreateDepartmentInput
-): Promise<{ department?: { id: string; name: string; description: string | null }; error?: string }> {
+  input: CreateDepartmentInput,
+): Promise<CreateDepartmentResult> {
   await requireAdmin();
   try {
     const actor = await findActor();
@@ -272,18 +344,28 @@ export async function createDepartment(
     const trimmedName = input.name.trim();
     if (!trimmedName) throw new Error("Department name is required.");
 
-    const existing = await db.department.findUnique({ where: { name: trimmedName } });
-    if (existing) throw new Error(`A department with the name "${trimmedName}" already exists.`);
+    const existing = await db.department.findUnique({
+      where: { name: trimmedName },
+    });
+    if (existing) {
+      throw new Error(
+        `A department with the name "${trimmedName}" already exists.`,
+      );
+    }
 
     const department = await db.department.create({
-      data: { name: trimmedName, description: input.description?.trim() || null },
+      data: {
+        name: trimmedName,
+        description: input.description?.trim() || null,
+      },
     });
 
+    const actorLabel = actor?.name ?? "Admin";
     await db.activityLog.create({
       data: {
         userId: actor?.id,
         action: "Department Created",
-        details: `Created department "${department.name}" by ${actor?.name ?? "Admin"}`,
+        details: `Created department "${department.name}" by ${actorLabel}`,
       },
     });
 
@@ -291,16 +373,23 @@ export async function createDepartment(
     return { department };
   } catch (err) {
     console.error(err);
-    return { error: err instanceof Error ? err.message : "Something went wrong" };
+    return {
+      error: err instanceof Error ? err.message : "Something went wrong",
+    };
   }
 }
 
 /**
  * Renames a department or changes its description.
  *
- * @returns An empty object on success, or `{ error }` with a client-safe message.
+ * @param id - Department ID.
+ * @param input - Updated name and optional description.
+ * @returns Empty object on success or `{ error }` message.
  */
-export async function updateDepartment(id: string, input: CreateDepartmentInput): Promise<MutationResult> {
+export async function updateDepartment(
+  id: string,
+  input: CreateDepartmentInput,
+): Promise<MutationResult> {
   await requireAdmin();
   return toResult(async () => {
     const actor = await findActor();
@@ -309,16 +398,28 @@ export async function updateDepartment(id: string, input: CreateDepartmentInput)
 
     const department = await db.department.findUnique({ where: { id } });
     if (!department) throw new Error("Department not found");
-    const clash = await db.department.findFirst({ where: { name, NOT: { id } }, select: { id: true } });
-    if (clash) throw new Error(`A department with the name "${name}" already exists.`);
+    const clash = await db.department.findFirst({
+      where: { name, NOT: { id } },
+      select: { id: true },
+    });
+    if (clash) {
+      throw new Error(`A department with the name "${name}" already exists.`);
+    }
 
+    const renameSuffix = department.name !== name ? ` -> "${name}"` : "";
+    const actorLabel = actor?.name ?? "Admin";
     await db.$transaction([
-      db.department.update({ where: { id }, data: { name, description: input.description?.trim() || null } }),
+      db.department.update({
+        where: { id },
+        data: { name, description: input.description?.trim() || null },
+      }),
       db.activityLog.create({
         data: {
           userId: actor?.id,
           action: "Department Updated",
-          details: `Updated department "${department.name}"${department.name !== name ? ` → "${name}"` : ""} by ${actor?.name ?? "Admin"}`,
+          details:
+            `Updated department "${department.name}"` +
+            `${renameSuffix} by ${actorLabel}`,
         },
       }),
     ]);
@@ -329,9 +430,14 @@ export async function updateDepartment(id: string, input: CreateDepartmentInput)
 }
 
 /**
- * Users who are not in this department, for the "Add member" picker.
+ * Lists users not currently in the specified department for member assignment.
+ *
+ * @param id - Department ID.
+ * @returns Alphabetical list of candidate users.
  */
-export async function getDepartmentCandidates(id: string) {
+export async function getDepartmentCandidates(
+  id: string,
+): Promise<DepartmentCandidate[]> {
   await requireAdmin();
   return db.user.findMany({
     where: { OR: [{ departmentId: null }, { departmentId: { not: id } }] },
@@ -341,36 +447,49 @@ export async function getDepartmentCandidates(id: string) {
 }
 
 /**
- * Adds a user to a department (moving them out of any other one) or removes them from it.
+ * Adds a user to a department or removes them from it.
  *
- * @param departmentId Department to add to or remove from.
- * @param userId Database id of the user.
- * @param member True to add, false to remove.
- * @returns An empty object on success, or `{ error }` with a client-safe message.
+ * @param departmentId - Department to modify.
+ * @param userId - Database ID of the target user.
+ * @param member - True to assign, false to unassign.
+ * @returns Empty object on success or `{ error }` message.
  */
 export async function setDepartmentMember(
   departmentId: string,
   userId: string,
-  member: boolean
+  member: boolean,
 ): Promise<MutationResult> {
   await requireAdmin();
   return toResult(async () => {
     const actor = await findActor();
     const [department, user] = await Promise.all([
-      db.department.findUnique({ where: { id: departmentId }, select: { name: true } }),
-      db.user.findUnique({ where: { id: userId }, select: { name: true, email: true, departmentId: true } }),
+      db.department.findUnique({
+        where: { id: departmentId },
+        select: { name: true },
+      }),
+      db.user.findUnique({
+        where: { id: userId },
+        select: { name: true, email: true, departmentId: true },
+      }),
     ]);
     if (!department) throw new Error("Department not found");
     if (!user) throw new Error("User not found");
     if ((user.departmentId === departmentId) === member) return;
 
+    const userLabel = user.name ?? user.email;
+    const verb = member ? "added to" : "removed from";
+    const actorLabel = actor?.name ?? "Admin";
     await db.$transaction([
-      db.user.update({ where: { id: userId }, data: { departmentId: member ? departmentId : null } }),
+      db.user.update({
+        where: { id: userId },
+        data: { departmentId: member ? departmentId : null },
+      }),
       db.activityLog.create({
         data: {
           userId,
           action: member ? "Added to Department" : "Removed from Department",
-          details: `${user.name ?? user.email} ${member ? "added to" : "removed from"} "${department.name}" by ${actor?.name ?? "Admin"}`,
+          details:
+            `${userLabel} ${verb} "${department.name}" by ${actorLabel}`,
         },
       }),
     ]);
@@ -381,32 +500,14 @@ export async function setDepartmentMember(
   });
 }
 
-type MutationResult = { error?: string };
-
-// Next.js hides thrown error messages from the client in production, so deletions return them instead
-async function toResult(fn: () => Promise<void>): Promise<MutationResult> {
-  try {
-    await fn();
-    return {};
-  } catch (err) {
-    console.error(err);
-    return { error: err instanceof Error ? err.message : "Something went wrong" };
-  }
-}
-
-async function findActor() {
-  const { userId: clerkUserId } = await auth();
-  return clerkUserId ? db.user.findUnique({ where: { clerkId: clerkUserId } }) : null;
-}
-
 /**
  * Permanently deletes a department (campus group).
  *
- * @param id Department id to delete.
- * @returns An empty object on success, or `{ error }` with a client-safe message.
+ * @param id - Department ID to delete.
+ * @returns Empty object on success or `{ error }` message.
  *
- * Intent: SuperAdmin-only structural deletion. Members and challenges are detached
- * (departmentId set to null) rather than deleted, so no user accounts or points are lost.
+ * Intent: SuperAdmin-only structural deletion. Members and challenges are
+ * detached (`departmentId` set to null) so no user accounts or points are lost.
  */
 export async function deleteDepartment(id: string): Promise<MutationResult> {
   return toResult(async () => {
@@ -416,15 +517,22 @@ export async function deleteDepartment(id: string): Promise<MutationResult> {
     const department = await db.department.findUnique({ where: { id } });
     if (!department) throw new Error("Department not found");
 
+    const actorLabel = actor?.name ?? "SuperAdmin";
     await db.$transaction([
-      db.user.updateMany({ where: { departmentId: id }, data: { departmentId: null } }),
-      db.challenge.updateMany({ where: { departmentId: id }, data: { departmentId: null } }),
+      db.user.updateMany({
+        where: { departmentId: id },
+        data: { departmentId: null },
+      }),
+      db.challenge.updateMany({
+        where: { departmentId: id },
+        data: { departmentId: null },
+      }),
       db.department.delete({ where: { id } }),
       db.activityLog.create({
         data: {
           userId: actor?.id,
           action: "Department Deleted",
-          details: `Deleted department "${department.name}" by ${actor?.name ?? "SuperAdmin"}`,
+          details: `Deleted department "${department.name}" by ${actorLabel}`,
         },
       }),
     ]);
@@ -436,11 +544,11 @@ export async function deleteDepartment(id: string): Promise<MutationResult> {
 /**
  * Permanently deletes a challenge team.
  *
- * @param id Team id to delete.
- * @returns An empty object on success, or `{ error }` with a client-safe message.
+ * @param id - Team ID to delete.
+ * @returns Empty object on success or `{ error }` message.
  *
- * Intent: SuperAdmin-only structural deletion. Only memberships are removed; points are
- * logged per user, so members keep everything they earned in the challenge.
+ * Intent: SuperAdmin-only structural deletion. Only memberships are removed;
+ * points belong to users so members retain earned progress.
  */
 export async function deleteTeam(id: string): Promise<MutationResult> {
   return toResult(async () => {
@@ -450,6 +558,7 @@ export async function deleteTeam(id: string): Promise<MutationResult> {
     const team = await db.team.findUnique({ where: { id } });
     if (!team) throw new Error("Team not found");
 
+    const actorLabel = actor?.name ?? "SuperAdmin";
     await db.$transaction([
       db.teamMember.deleteMany({ where: { teamId: id } }),
       db.team.delete({ where: { id } }),
@@ -457,11 +566,13 @@ export async function deleteTeam(id: string): Promise<MutationResult> {
         data: {
           userId: actor?.id,
           action: "Team Deleted",
-          details: `Deleted team "${team.name}" by ${actor?.name ?? "SuperAdmin"}`,
+          details: `Deleted team "${team.name}" by ${actorLabel}`,
         },
       }),
     ]);
 
-    if (team.challengeId) revalidatePath(`/admin/challenges/${team.challengeId}`);
+    if (team.challengeId) {
+      revalidatePath(`/admin/challenges/${team.challengeId}`);
+    }
   });
 }

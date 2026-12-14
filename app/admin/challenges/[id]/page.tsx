@@ -1,10 +1,29 @@
+/**
+ * @file Admin challenge detail view displaying metadata, invite link, action
+ *   library, leaderboard, team management, participant roster, and logs.
+ */
+
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calendar, Tag, Users, Layers, ChevronRight, Building2, Download, Pencil } from "lucide-react";
+import {
+  ArrowLeft,
+  Calendar,
+  Tag,
+  Users,
+  Layers,
+  ChevronRight,
+  Building2,
+  Download,
+  Pencil,
+} from "lucide-react";
 import type { ChallengeStatus } from "@prisma/client";
 
-import { deleteChallenge, getAdminChallengeById, updateChallengeStatus } from "@/app/actions/admin-challenges";
+import {
+  deleteChallenge,
+  getAdminChallengeById,
+  updateChallengeStatus,
+} from "@/app/actions/admin-challenges";
 import { deleteTeam } from "@/app/actions/admin-groups";
 import { ConfirmActionButton } from "@/components/admin/ConfirmActionButton";
 import { ParticipantStatusButton } from "./ParticipantStatusButton";
@@ -30,37 +49,56 @@ const STATUS_LABELS: Record<ChallengeStatus, string> = {
   ARCHIVED: "Archived",
 };
 
-// Challenge dates are stored as UTC midnight, so format in UTC to avoid showing the previous day
-function formatDate(date: Date | null) {
+// Dates are UTC midnight; format in UTC to prevent local day-boundary shift.
+function formatDate(date: Date | null): string {
   if (!date) return "—";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 // In Next.js 15, params is a Promise and must be awaited.
-type ChallengeDetailPageProps = {
+export interface ChallengeDetailPageProps {
   params: Promise<{ id: string }>;
-};
+}
 
-export default async function ChallengeDetailPage(props: ChallengeDetailPageProps) {
+// Default export required by Next.js App Router route convention (exempt from
+// the named-exports-only rule in code_guidelines.md; named exports fail build).
+export default async function ChallengeDetailPage(
+  props: ChallengeDetailPageProps,
+): Promise<React.JSX.Element> {
   const urlParams = await props.params;
   const id = urlParams.id;
 
-  const [challenge, isSuperAdmin] = await Promise.all([getAdminChallengeById(id), isCurrentUserSuperAdmin()]);
+  const [challenge, isSuperAdmin] = await Promise.all([
+    getAdminChallengeById(id),
+    isCurrentUserSuperAdmin(),
+  ]);
 
-  // Unknown id (e.g. /challenges/99) → 404 page.
   if (!challenge) {
     notFound();
   }
 
   const badgeColor = BADGE_STYLES[challenge.status];
-  const badgeClass = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset " + badgeColor;
-  const dateRange = formatDate(challenge.startDate) + " - " + formatDate(challenge.endDate);
+  // Tailwind utility classes kept contiguous on a single line (>80 cols).
+  const badgeClass =
+    "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs " +
+    "font-medium ring-1 ring-inset " +
+    badgeColor;
+  const dateRange =
+    formatDate(challenge.startDate) + " - " + formatDate(challenge.endDate);
   const participantCountText = String(challenge.participantCount);
   const hasLeaderboard = challenge.leaderboard.length > 0;
   const actionsCount = challenge.actions.length;
-  const pointsByUser = new Map(challenge.leaderboard.map((row) => [row.userId, row.points]));
-  const deactivatedCount = challenge.participants.filter((p) => p.deactivatedAt).length;
-  // Only offer an invite link while people can still join
+  const pointsByUser = new Map(
+    challenge.leaderboard.map((row) => [row.userId, row.points]),
+  );
+  const deactivatedCount = challenge.participants.filter(
+    (participant) => participant.deactivatedAt,
+  ).length;
   const inviteLink = isJoinable(challenge)
     ? await appUrl(challengeInvitePath(challenge.code, challenge.departmentId))
     : null;
@@ -105,8 +143,9 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
               subtitle="Data is kept and can be restored later"
               description={
                 <p>
-                  <strong className="text-slate-900">{challenge.name}</strong> will be hidden from active
-                  challenges. Participants, teams, and points are preserved.
+                  <strong className="text-slate-900">{challenge.name}</strong>{" "}
+                  will be hidden from active challenges. Participants, teams,
+                  and points are preserved.
                 </p>
               }
               confirmLabel="Archive Challenge"
@@ -122,9 +161,11 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
               subtitle="This cannot be undone"
               description={
                 <p>
-                  Deleting <strong className="text-slate-900">{challenge.name}</strong> removes its{" "}
-                  {participantCountText} enrollments, teams, team requests, and every action logged in it.
-                  Participants lose the points they earned here. Archive instead to keep the data.
+                  Deleting{" "}
+                  <strong className="text-slate-900">{challenge.name}</strong>{" "}
+                  removes its {participantCountText} enrollments, teams, team
+                  requests, and every action logged in it. Participants lose the
+                  points they earned here. Archive instead to keep the data.
                 </p>
               }
               confirmLabel="Delete Permanently"
@@ -143,8 +184,12 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">{challenge.name}</h1>
-            <p className="font-mono text-sm text-slate-500 mt-1">{challenge.code}</p>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              {challenge.name}
+            </h1>
+            <p className="font-mono text-sm text-slate-500 mt-1">
+              {challenge.code}
+            </p>
           </div>
           <span className={badgeClass}>{STATUS_LABELS[challenge.status]}</span>
         </div>
@@ -152,8 +197,16 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
         <dl className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
           <Stat icon={Calendar} label="Dates" value={dateRange} />
           <Stat icon={Tag} label="Category" value={challenge.category ?? "—"} />
-          <Stat icon={Building2} label="Department" value={challenge.department ?? "—"} />
-          <Stat icon={Users} label="Participant Count" value={participantCountText} />
+          <Stat
+            icon={Building2}
+            label="Department"
+            value={challenge.department ?? "—"}
+          />
+          <Stat
+            icon={Users}
+            label="Participant Count"
+            value={participantCountText}
+          />
         </dl>
       </div>
 
@@ -167,7 +220,8 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
               Configured Challenge Actions ({actionsCount})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Specific sustainability tasks participants can complete to earn points in this challenge.
+              Specific sustainability tasks participants can complete to earn
+              points in this challenge.
             </p>
           </div>
           <Link
@@ -218,7 +272,9 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Section title="Leaderboard">
           {!hasLeaderboard && (
-            <p className="text-sm text-slate-500">No points logged in this challenge yet.</p>
+            <p className="text-sm text-slate-500">
+              No points logged in this challenge yet.
+            </p>
           )}
 
           {hasLeaderboard && (
@@ -234,10 +290,16 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
               <tbody className="divide-y divide-slate-100">
                 {challenge.leaderboard.map((row) => (
                   <tr key={row.userId}>
-                    <td className="py-2 pr-3 w-12 font-semibold text-slate-400">#{row.rank}</td>
-                    <td className="py-2 font-medium text-slate-900">{row.name}</td>
+                    <td className="py-2 pr-3 w-12 font-semibold text-slate-400">
+                      #{row.rank}
+                    </td>
+                    <td className="py-2 font-medium text-slate-900">
+                      {row.name}
+                    </td>
                     <td className="py-2 text-slate-500">{row.team ?? "—"}</td>
-                    <td className="py-2 text-right font-semibold text-emerald-700">{row.points}</td>
+                    <td className="py-2 text-right font-semibold text-emerald-700">
+                      {row.points}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -247,15 +309,23 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
 
         <Section title={`Teams (${challenge.teams.length})`}>
           {challenge.teams.length === 0 ? (
-            <p className="text-sm text-slate-500">No teams have been created in this challenge yet.</p>
+            <p className="text-sm text-slate-500">
+              No teams have been created in this challenge yet.
+            </p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {challenge.teams.map((team) => (
-                <li key={team.id} className="flex items-center justify-between gap-3 py-2.5">
+                <li
+                  key={team.id}
+                  className="flex items-center justify-between gap-3 py-2.5"
+                >
                   <div>
-                    <p className="text-sm font-medium text-slate-900">{team.name}</p>
+                    <p className="text-sm font-medium text-slate-900">
+                      {team.name}
+                    </p>
                     <p className="text-xs text-slate-500">
-                      {team.memberCount} {team.memberCount === 1 ? "member" : "members"}
+                      {team.memberCount}{" "}
+                      {team.memberCount === 1 ? "member" : "members"}
                     </p>
                   </div>
                   {isSuperAdmin && (
@@ -265,9 +335,12 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
                       subtitle="This cannot be undone"
                       description={
                         <p>
-                          Deleting <strong className="text-slate-900">{team.name}</strong> removes its{" "}
-                          {team.memberCount} memberships. Members stay in the challenge and keep the points
-                          they earned.
+                          Deleting{" "}
+                          <strong className="text-slate-900">
+                            {team.name}
+                          </strong>{" "}
+                          removes its {team.memberCount} memberships. Members
+                          stay in the challenge and keep the points they earned.
                         </p>
                       }
                       confirmLabel="Delete Permanently"
@@ -283,14 +356,19 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
         </Section>
       </div>
 
-      <Section title={`Participant Roster (${challenge.participants.length})`}>
+      <Section
+        title={`Participant Roster (${challenge.participants.length})`}
+      >
         {deactivatedCount > 0 && (
           <p className="-mt-2 mb-3 text-xs text-slate-500">
-            {deactivatedCount} deactivated · they can still sign in but can&apos;t log actions or change teams here.
+            {deactivatedCount} deactivated · they can still sign in but
+            can&apos;t log actions or change teams here.
           </p>
         )}
         {challenge.participants.length === 0 ? (
-          <p className="text-sm text-slate-500">No one has joined this challenge yet.</p>
+          <p className="text-sm text-slate-500">
+            No one has joined this challenge yet.
+          </p>
         ) : (
           <table className="min-w-full text-sm">
             <thead>
@@ -316,8 +394,12 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
                     </Link>
                   </td>
                   <td className="py-2 pr-3 text-slate-500">{person.email}</td>
-                  <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">{person.team ?? "—"}</td>
-                  <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">{formatDate(person.joinedAt)}</td>
+                  <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">
+                    {person.team ?? "—"}
+                  </td>
+                  <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">
+                    {formatDate(person.joinedAt)}
+                  </td>
                   <td className="py-2 pr-3 text-right font-semibold text-emerald-700">
                     {pointsByUser.get(person.id) ?? 0}
                   </td>
@@ -353,7 +435,9 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
 
       <Section title="Recent Action Logs">
         {challenge.recentActions.length === 0 ? (
-          <p className="text-sm text-slate-500">No actions logged in this challenge yet.</p>
+          <p className="text-sm text-slate-500">
+            No actions logged in this challenge yet.
+          </p>
         ) : (
           <table className="min-w-full text-sm">
             <thead>
@@ -368,11 +452,21 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
             <tbody className="divide-y divide-slate-100">
               {challenge.recentActions.map((action) => (
                 <tr key={action.id}>
-                  <td className="py-2 pr-3 text-slate-900 whitespace-nowrap">{action.userName}</td>
-                  <td className="py-2 pr-3 text-slate-700">{action.actionType}</td>
-                  <td className="py-2 pr-3 text-slate-500">{action.category}</td>
-                  <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">{formatDate(action.date)}</td>
-                  <td className="py-2 text-right font-semibold text-emerald-700">+{action.points}</td>
+                  <td className="py-2 pr-3 text-slate-900 whitespace-nowrap">
+                    {action.userName}
+                  </td>
+                  <td className="py-2 pr-3 text-slate-700">
+                    {action.actionType}
+                  </td>
+                  <td className="py-2 pr-3 text-slate-500">
+                    {action.category}
+                  </td>
+                  <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">
+                    {formatDate(action.date)}
+                  </td>
+                  <td className="py-2 text-right font-semibold text-emerald-700">
+                    +{action.points}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -383,29 +477,41 @@ export default async function ChallengeDetailPage(props: ChallengeDetailPageProp
   );
 }
 
-type SectionProps = {
+interface SectionProps {
   title: string;
   children: React.ReactNode;
-};
+}
 
-// Card with a heading, used for the Leaderboard, Roster, and Action Logs.
-function Section(props: SectionProps) {
+/**
+ * White bordered card section wrapper for Leaderboard, Roster, and Logs.
+ *
+ * @param props - Card title and child content.
+ * @returns Styled card wrapper element.
+ */
+function Section(props: SectionProps): React.JSX.Element {
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm overflow-x-auto">
-      <h2 className="text-base font-semibold text-slate-900 mb-4">{props.title}</h2>
+      <h2 className="text-base font-semibold text-slate-900 mb-4">
+        {props.title}
+      </h2>
       {props.children}
     </div>
   );
 }
 
-type StatProps = {
-  icon: React.ElementType; // a lucide-react icon
+interface StatProps {
+  icon: React.ElementType;
   label: string;
   value: string;
-};
+}
 
-// Icon + label + value box in the overview card.
-function Stat(props: StatProps) {
+/**
+ * Key-value statistic pill shown inside the challenge overview header card.
+ *
+ * @param props - Lucide icon, field label, and formatted display value.
+ * @returns Compact statistic box.
+ */
+function Stat(props: StatProps): React.JSX.Element {
   const Icon = props.icon;
 
   return (

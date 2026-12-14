@@ -41,8 +41,8 @@ export interface CatalogApiResponse {
  * otherwise falls back to ActionCatalog. Also supports single action lookups
  * via the actionType query parameter.
  *
- * @param request - Incoming HTTP request with optional challengeId & actionType.
- * @returns JSON response containing catalog actions and optional challenge meta.
+ * @param request - HTTP request with optional challengeId & actionType.
+ * @returns JSON response with catalog actions and optional challenge meta.
  */
 export async function GET(
   request: Request,

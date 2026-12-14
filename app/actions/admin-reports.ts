@@ -1,3 +1,8 @@
+/**
+ * @file Server actions powering the Admin Reports view (challenge filter
+ *   options and filtered participation/category aggregates).
+ */
+
 "use server";
 
 import { ActionCategory, Prisma } from "@prisma/client";
@@ -11,12 +16,48 @@ export interface ReportFilterParams {
   endDate?: string;
 }
 
+export interface ReportChallengeOption {
+  id: string;
+  name: string;
+}
+
+export interface ReportCategorySummary {
+  category: ActionCategory;
+  _count: { id: number };
+  _sum: { points: number | null };
+}
+
+export interface ReportParticipationRow {
+  id: string;
+  userId: string;
+  challengeId: string | null;
+  category: ActionCategory;
+  actionType: string;
+  points: number;
+  note: string | null;
+  date: Date;
+  createdAt: Date;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    departmentName: string | null;
+    department: { id: string; name: string } | null;
+  };
+  challenge: { id: string; name: string } | null;
+}
+
+export interface LiveReportData {
+  categoryBreakdown: ReportCategorySummary[];
+  participationRows: ReportParticipationRow[];
+}
+
 /**
  * Retrieves a list of challenges and returns their IDs and names.
  *
  * @returns Alphabetically ordered list of challenge names and IDs.
  */
-export async function getReportChallenges() {
+export async function getReportChallenges(): Promise<ReportChallengeOption[]> {
   await requireAdmin();
   return db.challenge.findMany({
     select: {
@@ -32,11 +73,13 @@ export async function getReportChallenges() {
 /**
  * Retrieves the reports data according to the selected filters.
  *
- * @param filters - The filters to use when querying participation data.
+ * @param filters - Filters applied when querying participation data.
  * @returns Category breakdown (counts and point totals) and matching
  *   participation rows with participant and department metadata.
  */
-export async function getLiveData(filters: ReportFilterParams) {
+export async function getLiveData(
+  filters: ReportFilterParams,
+): Promise<LiveReportData> {
   await requireAdmin();
 
   const where: Prisma.ActionWhereInput = {};
@@ -65,7 +108,6 @@ export async function getLiveData(filters: ReportFilterParams) {
   }
 
   const [categoryBreakdown, participationRows] = await Promise.all([
-    // Category breakdowns via db.action.groupBy
     db.action.groupBy({
       by: ["category"],
       where,
@@ -77,13 +119,12 @@ export async function getLiveData(filters: ReportFilterParams) {
       },
     }),
 
-    // Filtered participation rows via db.action.findMany
     db.action.findMany({
       where,
       orderBy: {
         date: "desc",
       },
-      // imageUrl holds inline base64 photos (MBs per row) and is never exported
+      // imageUrl holds inline base64 photos (MBs per row), never exported
       omit: { imageUrl: true },
       include: {
         user: {

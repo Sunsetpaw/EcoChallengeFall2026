@@ -205,8 +205,8 @@ export async function POST(req: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    // Use the provided challengeId, or auto-assign from the user's latest challenge that still accepts
-    // actions, always falling back to global so no action is ever orphaned.
+    // Use the provided challengeId, or auto-assign from the user's latest
+    // active challenge, always falling back to global so actions aren't lost.
     await ensureGlobalChallengeExists();
 
     const normalizedBodyChallenge =
@@ -214,9 +214,12 @@ export async function POST(req: Request): Promise<NextResponse> {
         ? undefined
         : bodyChallenge;
 
+    const latestLoggable = user.challenges.find(
+      (membership) => loggingBlockedReason(membership.challenge) === null,
+    );
     const challengeId: string =
       normalizedBodyChallenge ??
-      user.challenges.find((uc) => loggingBlockedReason(uc.challenge) === null)?.challengeId ??
+      latestLoggable?.challengeId ??
       GLOBAL_CHALLENGE_ID;
 
     // A client-supplied challengeId must be one the user actually joined
@@ -237,13 +240,16 @@ export async function POST(req: Request): Promise<NextResponse> {
       );
     }
 
-    // ── Challenge lifecycle (#54): no logging to archived challenges or after the 2-week grace period ──
+    // Challenge lifecycle (#54): block archived or expired grace period
     const challenge = await db.challenge.findUnique({
       where: { id: challengeId },
       select: { id: true, status: true, endDate: true },
     });
     if (!challenge) {
-      return NextResponse.json({ error: "Challenge not found" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Challenge not found" },
+        { status: 404 },
+      );
     }
 
     const blockedReason = loggingBlockedReason(challenge);

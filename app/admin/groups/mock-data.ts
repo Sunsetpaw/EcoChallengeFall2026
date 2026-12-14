@@ -1,7 +1,6 @@
 /**
- * @deprecated Departments and team requests now read and write directly to
- * the live Neon database via Prisma through `app/actions/admin-groups.ts` (#35).
- * This mock file is preserved solely for reference.
+ * @deprecated Departments and team requests read and write live Neon records
+ *   via Prisma through `app/actions/admin-groups.ts` (#35). Kept for reference.
  */
 
 export interface GroupMember {
@@ -26,16 +25,47 @@ export const INITIAL_GROUPS: DepartmentGroup[] = [
   {
     id: "g1",
     name: "School of Engineering",
-    description: "Collection of students and faculty from the School of Engineering",
+    description:
+      "Collection of students and faculty from the School of Engineering",
     membersCount: 20,
     totalPoints: 1250,
     activeChallenge: "Water Challenge",
     members: [
-      { id: "1", name: "Taylor Last", email: "taylor@gmail.com", role: "Faculty Lead", actionsLogged: 5 },
-      { id: "2", name: "Kyle Smith", email: "ksmith@gmail.com", role: "Student Participant", actionsLogged: 9 },
-      { id: "3", name: "Samantha Johnson", email: "samaJ@hotmail.com", role: "Student Participant", actionsLogged: 15 },
-      { id: "4", name: "James Wilson", email: "jamesWilson@outlook.com", role: "Faculty Lead", actionsLogged: 12 },
-      { id: "5", name: "Linda Jones", email: "liJones@outlook.com", role: "Student Participant", actionsLogged: 6 },
+      {
+        id: "1",
+        name: "Taylor Last",
+        email: "taylor@gmail.com",
+        role: "Faculty Lead",
+        actionsLogged: 5,
+      },
+      {
+        id: "2",
+        name: "Kyle Smith",
+        email: "ksmith@gmail.com",
+        role: "Student Participant",
+        actionsLogged: 9,
+      },
+      {
+        id: "3",
+        name: "Samantha Johnson",
+        email: "samaJ@hotmail.com",
+        role: "Student Participant",
+        actionsLogged: 15,
+      },
+      {
+        id: "4",
+        name: "James Wilson",
+        email: "jamesWilson@outlook.com",
+        role: "Faculty Lead",
+        actionsLogged: 12,
+      },
+      {
+        id: "5",
+        name: "Linda Jones",
+        email: "liJones@outlook.com",
+        role: "Student Participant",
+        actionsLogged: 6,
+      },
     ],
   },
   {
@@ -46,21 +76,52 @@ export const INITIAL_GROUPS: DepartmentGroup[] = [
     totalPoints: 840,
     activeChallenge: "Clean Air Challenge",
     members: [
-      { id: "6", name: "Robert Miller", email: "rmiller@stthomas.edu", role: "Facilities Lead", actionsLogged: 14 },
-      { id: "7", name: "David Chen", email: "dchen@stthomas.edu", role: "Staff", actionsLogged: 8 },
-      { id: "8", name: "Elena Rostova", email: "erostova@stthomas.edu", role: "Staff", actionsLogged: 11 },
+      {
+        id: "6",
+        name: "Robert Miller",
+        email: "rmiller@stthomas.edu",
+        role: "Facilities Lead",
+        actionsLogged: 14,
+      },
+      {
+        id: "7",
+        name: "David Chen",
+        email: "dchen@stthomas.edu",
+        role: "Staff",
+        actionsLogged: 8,
+      },
+      {
+        id: "8",
+        name: "Elena Rostova",
+        email: "erostova@stthomas.edu",
+        role: "Staff",
+        actionsLogged: 11,
+      },
     ],
   },
   {
     id: "g3",
     name: "Opus College of Business",
-    description: "Collection of students and faculty from the College of Business",
+    description:
+      "Collection of students and faculty from the College of Business",
     membersCount: 15,
     totalPoints: 920,
     activeChallenge: "Water Challenge",
     members: [
-      { id: "9", name: "Michael Chang", email: "mchang@stthomas.edu", role: "Faculty Lead", actionsLogged: 10 },
-      { id: "10", name: "Sarah Jenkins", email: "sjenkins@stthomas.edu", role: "Student Participant", actionsLogged: 7 },
+      {
+        id: "9",
+        name: "Michael Chang",
+        email: "mchang@stthomas.edu",
+        role: "Faculty Lead",
+        actionsLogged: 10,
+      },
+      {
+        id: "10",
+        name: "Sarah Jenkins",
+        email: "sjenkins@stthomas.edu",
+        role: "Student Participant",
+        actionsLogged: 7,
+      },
     ],
   },
 ];
@@ -113,7 +174,8 @@ export function createMockGroup(data: {
     description: data.description,
     membersCount: 1,
     totalPoints: 0,
-    activeChallenge: data.activeChallenge || "Campus Sustainability Challenge",
+    activeChallenge:
+      data.activeChallenge || "Campus Sustainability Challenge",
     members: [
       {
         id: `m_${Date.now()}`,

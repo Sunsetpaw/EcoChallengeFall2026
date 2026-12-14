@@ -1,3 +1,8 @@
+/**
+ * @file Client overview view rendering KPI telemetry cards, quick navigation
+ *   shortcuts, live action feed, top leaderboard, and category breakdown.
+ */
+
 "use client";
 
 import React, { useTransition } from "react";
@@ -21,7 +26,19 @@ import {
 import type { DashboardTelemetry } from "@/app/actions/admin-dashboard";
 import { formatTimeAgo } from "./dashboard-display";
 
-export function DashboardView({ telemetry }: { telemetry: DashboardTelemetry }) {
+export interface DashboardViewProps {
+  telemetry: DashboardTelemetry;
+}
+
+/**
+ * Renders the Admin Console telemetry overview dashboard.
+ *
+ * @param props - Live server-fetched dashboard telemetry.
+ * @returns Rendered admin dashboard view.
+ */
+export function DashboardView({
+  telemetry,
+}: DashboardViewProps): React.JSX.Element {
   const router = useRouter();
   const [isRefreshing, startRefresh] = useTransition();
 
@@ -44,7 +61,9 @@ export function DashboardView({ telemetry }: { telemetry: DashboardTelemetry }) 
     {
       title: "Actions Logged",
       value: kpis.totalActionsTaken.toLocaleString(),
-      trend: `${kpis.completionRate}% completion rate · ${kpis.estimatedCO2} kg CO2`,
+      trend:
+        `${kpis.completionRate}% completion rate · ` +
+        `${kpis.estimatedCO2} kg CO2`,
       icon: Award,
       iconBg: "text-purple-600 bg-purple-50 ring-purple-100",
     },
@@ -67,34 +86,47 @@ export function DashboardView({ telemetry }: { telemetry: DashboardTelemetry }) 
   const quickActions = [
     {
       title: "New Challenge",
-      description: "Launch a sustainability sprint or competition with custom rules and timeline.",
+      description:
+        "Launch a sustainability sprint or competition with custom rules " +
+        "and timeline.",
       href: "/admin/challenges/new",
       icon: CalendarPlus,
-      color: "text-emerald-600 bg-emerald-50 ring-emerald-100 hover:border-emerald-300",
+      color:
+        "text-emerald-600 bg-emerald-50 ring-emerald-100 " +
+        "hover:border-emerald-300",
       buttonText: "Create Challenge",
     },
     {
       title: "Invite User",
-      description: "Add a campus participant, department member, or assign admin role permissions.",
+      description:
+        "Add a campus participant, department member, or assign admin role " +
+        "permissions.",
       href: "/admin/users/new",
       icon: UserPlus,
-      color: "text-blue-600 bg-blue-50 ring-blue-100 hover:border-blue-300",
+      color:
+        "text-blue-600 bg-blue-50 ring-blue-100 hover:border-blue-300",
       buttonText: "Invite User",
     },
     {
       title: "Create Group",
-      description: "Organize campus departments, student organizations, or facilities squads.",
+      description:
+        "Organize campus departments, student organizations, or facilities " +
+        "squads.",
       href: "/admin/groups/new",
       icon: Building2,
-      color: "text-purple-600 bg-purple-50 ring-purple-100 hover:border-purple-300",
+      color:
+        "text-purple-600 bg-purple-50 ring-purple-100 hover:border-purple-300",
       buttonText: "Add Department",
     },
     {
       title: "View Reports",
-      description: "Inspect cross-challenge engagement, filter logs, and download CSV export files.",
+      description:
+        "Inspect cross-challenge engagement, filter logs, and download CSV " +
+        "export files.",
       href: "/admin/reports",
       icon: BarChart3,
-      color: "text-amber-600 bg-amber-50 ring-amber-100 hover:border-amber-300",
+      color:
+        "text-amber-600 bg-amber-50 ring-amber-100 hover:border-amber-300",
       buttonText: "Open Analytics",
     },
   ];
@@ -106,7 +138,8 @@ export function DashboardView({ telemetry }: { telemetry: DashboardTelemetry }) 
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Dashboard Overview</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Monitor real-time participation metrics, recent sustainability activities, and manage platform resources.
+            Monitor real-time participation metrics, recent sustainability
+            activities, and manage platform resources.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -197,7 +230,7 @@ export function DashboardView({ telemetry }: { telemetry: DashboardTelemetry }) 
         </div>
       </div>
 
-      {/* Main Two-Column Layout: Live Feed & Leaderboard / Category Breakdown */}
+      {/* Main Two-Column Layout: Live Feed & Leaderboard */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Live Recent Activity Feed (7 cols) */}
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col">
@@ -208,7 +241,8 @@ export function DashboardView({ telemetry }: { telemetry: DashboardTelemetry }) 
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Real-time participant challenge completions and logged environmental actions from Neon PostgreSQL.
+                Real-time participant challenge completions and logged
+                environmental actions from Neon PostgreSQL.
               </p>
             </div>
             <Link
@@ -226,7 +260,8 @@ export function DashboardView({ telemetry }: { telemetry: DashboardTelemetry }) 
                 <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                 <p className="text-sm font-semibold text-slate-700">No recent actions logged</p>
                 <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                  When participants log sustainability activities from the mobile or web app, they will appear here in real time.
+                  When participants log sustainability activities from the
+                  mobile or web app, they will appear here in real time.
                 </p>
               </div>
             ) : (
@@ -322,12 +357,15 @@ export function DashboardView({ telemetry }: { telemetry: DashboardTelemetry }) 
                         <span
                           className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 ${
                             user.rank === 1
-                              ? "bg-amber-100 text-amber-800 ring-1 ring-amber-300"
+                              ? "bg-amber-100 text-amber-800 ring-1 " +
+                                "ring-amber-300"
                               : user.rank === 2
-                              ? "bg-slate-200 text-slate-800 ring-1 ring-slate-300"
-                              : user.rank === 3
-                              ? "bg-amber-700/10 text-amber-900 ring-1 ring-amber-700/20"
-                              : "bg-slate-100 text-slate-500"
+                                ? "bg-slate-200 text-slate-800 ring-1 " +
+                                  "ring-slate-300"
+                                : user.rank === 3
+                                  ? "bg-amber-700/10 text-amber-900 ring-1 " +
+                                    "ring-amber-700/20"
+                                  : "bg-slate-100 text-slate-500"
                           }`}
                         >
                           {user.rank}

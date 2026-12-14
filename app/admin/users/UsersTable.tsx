@@ -1,3 +1,8 @@
+/**
+ * @file Filterable, searchable, CSV-exportable Admin Console Users & Roles
+ *   table component.
+ */
+
 "use client";
 
 import React, { useEffect, useState, useTransition } from "react";
@@ -18,16 +23,31 @@ import {
   initials,
 } from "./user-display";
 
+// Derived server-action return type cannot be declared as an interface directly.
 type AdminUsersData = Awaited<ReturnType<typeof getAdminUsers>>;
 
-type Filters = {
+export interface UsersTableFilters {
   role?: string;
   status?: string;
   department?: string;
   search?: string;
-};
+}
 
-export function UsersTable({ data, filters }: { data: AdminUsersData; filters: Filters }) {
+export interface UsersTableProps {
+  data: AdminUsersData;
+  filters: UsersTableFilters;
+}
+
+/**
+ * Renders the searchable, filterable Admin Users directory table.
+ *
+ * @param props - Live filtered user dataset and active query parameters.
+ * @returns Interactive user directory table.
+ */
+export function UsersTable({
+  data,
+  filters,
+}: UsersTableProps): React.JSX.Element {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -36,19 +56,27 @@ export function UsersTable({ data, filters }: { data: AdminUsersData; filters: F
 
   const { users, departments, roleCounts, statusCounts, total } = data;
 
-  const setParam = (key: keyof Filters, value: string | undefined) => {
+  const setParam = (
+    key: keyof UsersTableFilters,
+    value: string | undefined,
+  ): void => {
     const next = new URLSearchParams(searchParams.toString());
     if (value) next.set(key, value);
     else next.delete(key);
     const qs = next.toString();
-    startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
+    startTransition(() =>
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }),
+    );
   };
 
   // Debounce search so we don't query on every keystroke
   useEffect(() => {
     const trimmed = search.trim();
     if (trimmed === (filters.search ?? "")) return;
-    const timer = setTimeout(() => setParam("search", trimmed || undefined), 300);
+    const timer = setTimeout(
+      () => setParam("search", trimmed || undefined),
+      300,
+    );
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
@@ -94,7 +122,9 @@ export function UsersTable({ data, filters }: { data: AdminUsersData; filters: F
               <Building2 className="w-4 h-4 text-slate-400 hidden sm:block" />
               <select
                 value={filters.department ?? ""}
-                onChange={(e) => setParam("department", e.target.value || undefined)}
+                onChange={(event) =>
+                  setParam("department", event.target.value || undefined)
+                }
                 aria-label="Filter by department"
                 className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
               >
@@ -123,57 +153,74 @@ export function UsersTable({ data, filters }: { data: AdminUsersData; filters: F
         {/* Filters Tabs: Roles & Status */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
           {/* Role Filter Tabs */}
+          {/* Tailwind utility classes kept contiguous on single lines. */}
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter by role">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Role:</span>
-            {([undefined, ...ROLE_OPTIONS] as (UserRole | undefined)[]).map((role) => {
-              const active = (filters.role ?? undefined) === role;
-              return (
-                <button
-                  key={role ?? "all"}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setParam("role", role)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
-                    active
-                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  {role ? ROLE_LABELS[role] : "All"}
-                  <span className={`text-[11px] ${active ? "text-slate-300" : "text-slate-400"}`}>
-                    {role ? roleCounts[role] : total}
-                  </span>
-                </button>
-              );
-            })}
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">
+              Role:
+            </span>
+            {([undefined, ...ROLE_OPTIONS] as (UserRole | undefined)[]).map(
+              (role) => {
+                const active = (filters.role ?? undefined) === role;
+                return (
+                  <button
+                    key={role ?? "all"}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setParam("role", role)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                      active
+                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    {role ? ROLE_LABELS[role] : "All"}
+                    <span
+                      className={`text-[11px] ${
+                        active ? "text-slate-300" : "text-slate-400"
+                      }`}
+                    >
+                      {role ? roleCounts[role] : total}
+                    </span>
+                  </button>
+                );
+              },
+            )}
           </div>
 
           {/* Status Filter Tabs */}
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter by status">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Status:</span>
-            {([undefined, ...STATUS_OPTIONS] as (UserStatus | undefined)[]).map((st) => {
-              const active = (filters.status ?? undefined) === st;
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">
+              Status:
+            </span>
+            {(
+              [undefined, ...STATUS_OPTIONS] as (UserStatus | undefined)[]
+            ).map((statusOption) => {
+              const active = (filters.status ?? undefined) === statusOption;
               return (
                 <button
-                  key={st ?? "all"}
+                  key={statusOption ?? "all"}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setParam("status", st)}
+                  onClick={() => setParam("status", statusOption)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                     active
-                      ? st === "ACTIVE"
+                      ? statusOption === "ACTIVE"
                         ? "bg-emerald-700 text-white border-emerald-700"
-                        : st === "DEACTIVATED"
-                        ? "bg-rose-700 text-white border-rose-700"
-                        : "bg-slate-900 text-white border-slate-900"
+                        : statusOption === "DEACTIVATED"
+                          ? "bg-rose-700 text-white border-rose-700"
+                          : "bg-slate-900 text-white border-slate-900"
                       : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                   }`}
                 >
-                  {st ? STATUS_LABELS[st] : "All"}
-                  <span className={`text-[11px] ${active ? "text-white/80" : "text-slate-400"}`}>
-                    {st ? statusCounts[st] : total}
+                  {statusOption ? STATUS_LABELS[statusOption] : "All"}
+                  <span
+                    className={`text-[11px] ${
+                      active ? "text-white/80" : "text-slate-400"
+                    }`}
+                  >
+                    {statusOption ? statusCounts[statusOption] : total}
                   </span>
                 </button>
               );
@@ -224,7 +271,11 @@ export function UsersTable({ data, filters }: { data: AdminUsersData; filters: F
 
                 {/* Department */}
                 <td className="px-5 py-3.5 text-slate-600">
-                  {user.department ?? <span className="text-slate-400 text-xs italic">— None —</span>}
+                  {user.department ?? (
+                    <span className="text-slate-400 text-xs italic">
+                      — None —
+                    </span>
+                  )}
                 </td>
 
                 {/* Role */}
@@ -251,7 +302,9 @@ export function UsersTable({ data, filters }: { data: AdminUsersData; filters: F
                 </td>
 
                 {/* Join Date */}
-                <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">{formatDate(user.joinedAt)}</td>
+                <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">
+                  {formatDate(user.joinedAt)}
+                </td>
 
                 {/* Row Action Buttons */}
                 <td className="px-5 py-3.5 text-center">
@@ -271,7 +324,10 @@ export function UsersTable({ data, filters }: { data: AdminUsersData; filters: F
 
             {users.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-5 py-12 text-center text-slate-500">
+                <td
+                  colSpan={8}
+                  className="px-5 py-12 text-center text-slate-500"
+                >
                   No participants match your search and filter criteria.
                 </td>
               </tr>

@@ -1,3 +1,8 @@
+/**
+ * @file Admin Console department detail page displaying roster, points, active
+ *   challenge association, and member assignment controls.
+ */
+
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,13 +15,21 @@ import {
 } from "@/app/actions/admin-groups";
 import { ConfirmActionButton } from "@/components/admin/ConfirmActionButton";
 import { isCurrentUserSuperAdmin } from "@/lib/authz";
-import { AddMemberForm, EditDepartmentForm, RemoveMemberButton } from "./DepartmentControls";
+import {
+  AddMemberForm,
+  EditDepartmentForm,
+  RemoveMemberButton,
+} from "./DepartmentControls";
 
-interface PageProps {
+export interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function GroupDetailPage({ params }: PageProps) {
+// Default export required by Next.js App Router route convention (exempt from
+// the named-exports-only rule in code_guidelines.md; named exports fail build).
+export default async function GroupDetailPage({
+  params,
+}: PageProps): Promise<React.JSX.Element> {
   const { id } = await params;
   const [group, isSuperAdmin, candidates] = await Promise.all([
     getAdminDepartment(id),
@@ -40,8 +53,12 @@ export default async function GroupDetailPage({ params }: PageProps) {
           Back to Departments
         </Link>
         <div className="flex items-center gap-2">
-        <EditDepartmentForm id={id} name={group.name} description={group.description} />
-        {/* Departments have no archive state, so regular admins get no structural action here */}
+        <EditDepartmentForm
+          id={id}
+          name={group.name}
+          description={group.description}
+        />
+        {/* Departments lack archive state, so regular admins see no delete. */}
         {isSuperAdmin && (
           <ConfirmActionButton
             label="Delete Department"
@@ -49,9 +66,11 @@ export default async function GroupDetailPage({ params }: PageProps) {
             subtitle="This cannot be undone"
             description={
               <p>
-                Deleting <strong className="text-slate-900">{group.name}</strong> unassigns its{" "}
-                {group.membersCount} members and {group.challengesCount} challenges from the department.
-                User accounts and points are kept.
+                Deleting{" "}
+                <strong className="text-slate-900">{group.name}</strong>{" "}
+                unassigns its {group.membersCount} members and{" "}
+                {group.challengesCount} challenges from the department. User
+                accounts and points are kept.
               </p>
             }
             confirmLabel="Delete Permanently"
@@ -130,12 +149,15 @@ export default async function GroupDetailPage({ params }: PageProps) {
           <div>
             <h2 className="text-base font-bold text-slate-900">Department Members</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              All faculty, staff, and students participating under this department.
+              All faculty, staff, and students participating under this
+              department.
             </p>
           </div>
           <div className="flex items-center gap-3">
+            {/* Tailwind utility classes kept contiguous on a single line. */}
             <span className="text-xs font-semibold px-2.5 py-1 bg-slate-100 text-slate-700 rounded-full whitespace-nowrap">
-              {group.users.length} {group.users.length === 1 ? "Member" : "Members"} Listed
+              {group.users.length}{" "}
+              {group.users.length === 1 ? "Member" : "Members"} Listed
             </span>
             <AddMemberForm departmentId={id} candidates={candidates} />
           </div>

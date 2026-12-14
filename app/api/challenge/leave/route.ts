@@ -1,10 +1,23 @@
-import { auth } from "@clerk/nextjs/server";
-import { db } from "@/lib/db";
-import { DEACTIVATED_IN_CHALLENGE_MESSAGE } from "@/lib/participation";
-import { GLOBAL_CHALLENGE_ID } from "@/lib/constants";
-import { NextResponse } from "next/server";
+/**
+ * @file app/api/challenge/leave/route.ts
+ * @description API endpoint allowing active participants to leave a named
+ *   challenge while blocking deactivated members from bypassing deactivation.
+ */
 
-export async function DELETE(req: Request) {
+import { auth } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { GLOBAL_CHALLENGE_ID } from "@/lib/constants";
+import { DEACTIVATED_IN_CHALLENGE_MESSAGE } from "@/lib/participation";
+
+/**
+ * Handles DELETE requests removing the signed-in user's enrollment and team
+ * membership from a challenge.
+ *
+ * @param req - Incoming HTTP request with `{ challengeId }`.
+ * @returns JSON confirmation or error payload.
+ */
+export async function DELETE(req: Request): Promise<NextResponse> {
   try {
     const { userId } = await auth();
     if (!userId) {
@@ -33,10 +46,7 @@ export async function DELETE(req: Request) {
 
     const membership = await db.userChallenge.findUnique({
       where: {
-        userId_challengeId: {
-          userId: user.id,
-          challengeId,
-        },
+        userId_challengeId: { userId: user.id, challengeId },
       },
     });
 
@@ -47,24 +57,22 @@ export async function DELETE(req: Request) {
       );
     }
 
-    // Leaving and rejoining would create a fresh active enrollment, so deactivated participants stay put
+    // Leaving and rejoining would create a fresh active enrollment, so
+    // deactivated participants must remain enrolled as deactivated.
     if (membership.deactivatedAt) {
-      return NextResponse.json({ error: DEACTIVATED_IN_CHALLENGE_MESSAGE }, { status: 403 });
+      return NextResponse.json(
+        { error: DEACTIVATED_IN_CHALLENGE_MESSAGE },
+        { status: 403 },
+      );
     }
 
     await db.$transaction([
       db.teamMember.deleteMany({
-        where: {
-          userId: user.id,
-          team: { challengeId },
-        },
+        where: { userId: user.id, team: { challengeId } },
       }),
       db.userChallenge.delete({
         where: {
-          userId_challengeId: {
-            userId: user.id,
-            challengeId,
-          },
+          userId_challengeId: { userId: user.id, challengeId },
         },
       }),
     ]);

@@ -1,8 +1,17 @@
+/**
+ * @file app/api/export/csv/route.ts
+ * @description Admin-only endpoint streaming RFC 4180 CSV participation
+ *   reports with UTF-8 BOM and OWASP formula-injection protection.
+ */
+
 import { auth } from "@clerk/nextjs/server";
 import { ActionCategory, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { isCurrentUserAdmin } from "@/lib/authz";
 import { NextResponse } from "next/server";
+
+const ESCAPED_DOUBLE_QUOTE = "\"\"";
+const FORMULA_PREFIX = "'";
 
 /**
  * Characters that start a formula in Excel or Sheets, full-width forms
@@ -24,15 +33,23 @@ function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value !== "string") return String(value);
   const safeText = FORMULA_TRIGGER_PATTERN.test(value)
-    ? `'${value}`
+    ? `${FORMULA_PREFIX}${value}`
     : value;
-  return `"${safeText.replace(/"/g, '""')}"`;
+  return `"${safeText.replace(/"/g, ESCAPED_DOUBLE_QUOTE)}"`;
 }
 
-export async function GET(req: Request) {
+/**
+ * Handles GET requests to stream filtered participation data as CSV.
+ *
+ * @param req - HTTP request with optional challenge/category/date filters.
+ * @returns CSV file download response or JSON error payload.
+ */
+export async function GET(req: Request): Promise<NextResponse> {
   try {
     const { userId } = await auth();
-    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     if (!(await isCurrentUserAdmin())) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -92,19 +109,27 @@ export async function GET(req: Request) {
       },
     });
 
-    const header = "Date,User Name,Email,Department,Challenge,Category,Action,Points,Notes\r\n";
-    const rows = actions.map((a) => {
-      const department = a.user.department?.name || a.user.departmentName || "";
+    const header =
+      "Date,User Name,Email,Department,Challenge,Category,Action,Points," +
+      "Notes\r\n";
+    const rows = actions.map((actionRecord) => {
+      const department =
+        actionRecord.user.department?.name ||
+        actionRecord.user.departmentName ||
+        "";
+      const timestampIso = actionRecord.date
+        ? new Date(actionRecord.date).toISOString()
+        : new Date(actionRecord.createdAt).toISOString();
       return [
-        escapeCsvCell(a.date ? new Date(a.date).toISOString() : new Date(a.createdAt).toISOString()),
-        escapeCsvCell(a.user.name),
-        escapeCsvCell(a.user.email),
+        escapeCsvCell(timestampIso),
+        escapeCsvCell(actionRecord.user.name),
+        escapeCsvCell(actionRecord.user.email),
         escapeCsvCell(department),
-        escapeCsvCell(a.challenge?.name ?? ""),
-        escapeCsvCell(a.category),
-        escapeCsvCell(a.actionType),
-        escapeCsvCell(a.points),
-        escapeCsvCell(a.note ?? ""),
+        escapeCsvCell(actionRecord.challenge?.name ?? ""),
+        escapeCsvCell(actionRecord.category),
+        escapeCsvCell(actionRecord.actionType),
+        escapeCsvCell(actionRecord.points),
+        escapeCsvCell(actionRecord.note ?? ""),
       ].join(",");
     });
 
@@ -114,14 +139,18 @@ export async function GET(req: Request) {
     const csv = `\uFEFF${header}${csvBody}`;
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const filename = `mpca-participation-report-${timestamp}.csv`;
     return new NextResponse(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="mpca-participation-report-${timestamp}.csv"`,
+        "Content-Disposition": `attachment; filename="${filename}"`,
       },
     });
   } catch (error) {
     console.error("Failed to export CSV:", error);
-    return NextResponse.json({ error: "Failed to export data" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to export data" },
+      { status: 500 },
+    );
   }
 }

@@ -1,7 +1,12 @@
+/**
+ * @file Server actions for managing reusable ChallengeTemplate records in the
+ *   Admin Console.
+ */
+
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Prisma } from "@prisma/client";
+import { ChallengeTemplate, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAdmin, requireSuperAdmin } from "@/lib/authz";
 
@@ -30,6 +35,82 @@ export interface AdminTemplateItem {
   createdAt: Date;
 }
 
+export interface CreateTemplateInput {
+  name: string;
+  description?: string;
+  category?: string;
+  categories?: string[];
+  themeColor?: string;
+  actions?: TemplateActionItem[];
+}
+
+export interface UpdateTemplateInput {
+  name?: string;
+  description?: string;
+  category?: string;
+  categories?: string[];
+  themeColor?: string;
+  actions?: TemplateActionItem[];
+}
+
+export interface CreateTemplateResult {
+  success: boolean;
+  template?: AdminTemplateItem;
+  error?: string;
+}
+
+export interface TemplateMutationResult {
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * Normalizes a list of template action definitions for storage or API output.
+ *
+ * @param rawActions - Array of raw template actions.
+ * @returns Normalized array of TemplateActionItem objects.
+ */
+function normalizeTemplateActions(
+  rawActions: TemplateActionItem[] | undefined,
+): TemplateActionItem[] {
+  return (rawActions || []).map((actionItem) => ({
+    catalogId: actionItem.catalogId,
+    title: actionItem.title,
+    description: actionItem.description ?? "",
+    category: actionItem.category,
+    points: actionItem.points,
+  }));
+}
+
+/**
+ * Maps a persisted ChallengeTemplate Prisma record into an AdminTemplateItem.
+ *
+ * @param template - Prisma ChallengeTemplate row.
+ * @returns AdminTemplateItem view model.
+ */
+function mapTemplateItem(template: ChallengeTemplate): AdminTemplateItem {
+  const rawActions =
+    (template.actions as unknown as TemplateActionItem[]) || [];
+  const primaryCategory = template.categories[0] || "General Sustainability";
+  return {
+    id: template.id,
+    name: template.name,
+    description: template.description ?? "",
+    category: primaryCategory,
+    categories: template.categories,
+    duration: "1 week",
+    days: 7,
+    themeColor: template.themeColor ?? "#10B981",
+    actions: normalizeTemplateActions(rawActions),
+    createdAt: template.createdAt,
+  };
+}
+
+/**
+ * Lists all saved challenge templates ordered newest first.
+ *
+ * @returns Array of AdminTemplateItem view models.
+ */
 export async function getAdminTemplates(): Promise<AdminTemplateItem[]> {
   await requireAdmin();
 
@@ -37,85 +118,48 @@ export async function getAdminTemplates(): Promise<AdminTemplateItem[]> {
     orderBy: { createdAt: "desc" },
   });
 
-  return templates.map((t) => {
-    const rawActions = (t.actions as unknown as TemplateActionItem[]) || [];
-    const primaryCategory = t.categories[0] || "General Sustainability";
-    return {
-      id: t.id,
-      name: t.name,
-      description: t.description ?? "",
-      category: primaryCategory,
-      categories: t.categories,
-      duration: "1 week",
-      days: 7,
-      themeColor: t.themeColor ?? "#10B981",
-      actions: rawActions.map((act) => ({
-        catalogId: act.catalogId,
-        title: act.title,
-        description: act.description ?? "",
-        category: act.category,
-        points: act.points,
-      })),
-      createdAt: t.createdAt,
-    };
-  });
+  return templates.map(mapTemplateItem);
 }
 
-export async function getAdminTemplateById(id: string): Promise<AdminTemplateItem | null> {
+/**
+ * Fetches a single challenge template by ID.
+ *
+ * @param id - Template record ID.
+ * @returns Matching AdminTemplateItem or null if not found.
+ */
+export async function getAdminTemplateById(
+  id: string,
+): Promise<AdminTemplateItem | null> {
   await requireAdmin();
 
-  const t = await db.challengeTemplate.findUnique({
+  const template = await db.challengeTemplate.findUnique({
     where: { id },
   });
-  if (!t) return null;
+  if (!template) return null;
 
-  const rawActions = (t.actions as unknown as TemplateActionItem[]) || [];
-  const primaryCategory = t.categories[0] || "General Sustainability";
-
-  return {
-    id: t.id,
-    name: t.name,
-    description: t.description ?? "",
-    category: primaryCategory,
-    categories: t.categories,
-    duration: "1 week",
-    days: 7,
-    themeColor: t.themeColor ?? "#10B981",
-    actions: rawActions.map((act) => ({
-      catalogId: act.catalogId,
-      title: act.title,
-      description: act.description ?? "",
-      category: act.category,
-      points: act.points,
-    })),
-    createdAt: t.createdAt,
-  };
+  return mapTemplateItem(template);
 }
 
-export async function createAdminTemplate(data: {
-  name: string;
-  description?: string;
-  category?: string;
-  categories?: string[];
-  themeColor?: string;
-  actions?: TemplateActionItem[];
-}): Promise<{ success: boolean; template?: AdminTemplateItem; error?: string }> {
+/**
+ * Creates a new reusable challenge template.
+ *
+ * @param data - Template metadata and default actions.
+ * @returns Result object containing the created template or an error message.
+ */
+export async function createAdminTemplate(
+  data: CreateTemplateInput,
+): Promise<CreateTemplateResult> {
   await requireAdmin();
 
   try {
     const categories = data.categories?.length
       ? data.categories
       : data.category
-      ? [data.category]
-      : ["General Sustainability"];
+        ? [data.category]
+        : ["General Sustainability"];
 
-    const actionsJson = (data.actions || []).map((a) => ({
-      catalogId: a.catalogId,
-      title: a.title,
-      description: a.description || "",
-      category: a.category,
-      points: a.points,
-    })) as unknown as Prisma.InputJsonValue;
+    const normalizedActions = normalizeTemplateActions(data.actions);
+    const actionsJson = normalizedActions as unknown as Prisma.InputJsonValue;
 
     const created = await db.challengeTemplate.create({
       data: {
@@ -133,47 +177,39 @@ export async function createAdminTemplate(data: {
     return {
       success: true,
       template: {
-        id: created.id,
-        name: created.name,
-        description: created.description ?? "",
-        category: categories[0] || "General Sustainability",
-        categories: created.categories,
-        duration: "1 week",
-        days: 7,
-        themeColor: created.themeColor ?? "#10B981",
-        actions: (data.actions || []).map((act) => ({
-          catalogId: act.catalogId,
-          title: act.title,
-          description: act.description ?? "",
-          category: act.category,
-          points: act.points,
-        })),
-        createdAt: created.createdAt,
+        ...mapTemplateItem(created),
+        actions: normalizedActions,
       },
     };
   } catch (err) {
     console.error("Failed to create template:", err);
-    return { success: false, error: err instanceof Error ? err.message : "Failed to create template" };
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "Failed to create template",
+    };
   }
 }
 
+/**
+ * Updates an existing challenge template.
+ *
+ * @param id - Template record ID.
+ * @param data - Partial template fields to update.
+ * @returns Mutation status payload.
+ */
 export async function updateAdminTemplate(
   id: string,
-  data: {
-    name?: string;
-    description?: string;
-    category?: string;
-    categories?: string[];
-    themeColor?: string;
-    actions?: TemplateActionItem[];
-  }
-): Promise<{ success: boolean; error?: string }> {
+  data: UpdateTemplateInput,
+): Promise<TemplateMutationResult> {
   await requireAdmin();
 
   try {
     const updateData: Prisma.ChallengeTemplateUpdateInput = {};
     if (data.name !== undefined) updateData.name = data.name.trim();
-    if (data.description !== undefined) updateData.description = data.description.trim() || null;
+    if (data.description !== undefined) {
+      updateData.description = data.description.trim() || null;
+    }
     if (data.themeColor !== undefined) updateData.themeColor = data.themeColor;
 
     if (data.categories !== undefined) {
@@ -183,13 +219,9 @@ export async function updateAdminTemplate(
     }
 
     if (data.actions !== undefined) {
-      updateData.actions = (data.actions || []).map((a) => ({
-        catalogId: a.catalogId,
-        title: a.title,
-        description: a.description || "",
-        category: a.category,
-        points: a.points,
-      })) as unknown as Prisma.InputJsonValue;
+      updateData.actions = normalizeTemplateActions(
+        data.actions,
+      ) as unknown as Prisma.InputJsonValue;
     }
 
     await db.challengeTemplate.update({
@@ -203,12 +235,23 @@ export async function updateAdminTemplate(
     return { success: true };
   } catch (err) {
     console.error("Failed to update template:", err);
-    return { success: false, error: err instanceof Error ? err.message : "Failed to update template" };
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "Failed to update template",
+    };
   }
 }
 
-// Permanent deletion is SuperAdmin-only (Nov 5 2026 stakeholder decision)
-export async function deleteAdminTemplate(id: string): Promise<{ success: boolean; error?: string }> {
+/**
+ * Permanently deletes a challenge template (SuperAdmin-only policy).
+ *
+ * @param id - Template record ID.
+ * @returns Mutation status payload.
+ */
+export async function deleteAdminTemplate(
+  id: string,
+): Promise<TemplateMutationResult> {
   try {
     await requireSuperAdmin();
     await db.challengeTemplate.delete({
@@ -220,6 +263,10 @@ export async function deleteAdminTemplate(id: string): Promise<{ success: boolea
     return { success: true };
   } catch (err) {
     console.error("Failed to delete template:", err);
-    return { success: false, error: err instanceof Error ? err.message : "Failed to delete template" };
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "Failed to delete template",
+    };
   }
 }

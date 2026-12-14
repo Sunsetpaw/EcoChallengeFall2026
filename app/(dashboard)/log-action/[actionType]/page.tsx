@@ -217,9 +217,9 @@ export default function ActionDetailPage(): React.JSX.Element {
   const totalEarnedPoints = action.points + noteBonusPoints + imageBonusPoints;
 
   /**
-   * Processes a selected image file, ensuring size limits and generating a preview.
+   * Processes a selected image file, enforcing size limits and previewing.
    *
-   * @param selectedFile - The File uploaded or captured by the user.
+   * @param selectedFile - File uploaded or captured by the user.
    */
   function handleImageFile(selectedFile: File): void {
     if (!selectedFile.type.startsWith("image/")) {

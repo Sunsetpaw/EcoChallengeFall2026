@@ -20,7 +20,11 @@ interface FeatureCardProps {
  * @param title Short label displayed in bold.
  * @param description Supporting detail shown below the title.
  */
-export function FeatureCard({ icon, title, description }: FeatureCardProps) {
+export function FeatureCard({
+  icon,
+  title,
+  description,
+}: FeatureCardProps): React.JSX.Element {
   return (
     <div className="flex items-center gap-3.5 rounded-2xl bg-white px-4 py-4 shadow-sm">
       {icon}

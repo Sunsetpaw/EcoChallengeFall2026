@@ -1,3 +1,8 @@
+/**
+ * @file Admin participant profile view displaying KPI stats, challenge point
+ *   shares, participation history, admin activity logs, and role/delete controls.
+ */
+
 "use client";
 
 import React, { useState, useTransition } from "react";
@@ -37,19 +42,41 @@ import {
   initials,
 } from "../user-display";
 
-type AdminUserDetail = NonNullable<Awaited<ReturnType<typeof getAdminUserDetail>>>;
+// Derived server-action return type cannot be declared as an interface directly.
+type AdminUserDetail = NonNullable<
+  Awaited<ReturnType<typeof getAdminUserDetail>>
+>;
 
-// SuperAdmins can set any role and permanently delete; regular admins can only promote
-// General Users to Admin (the server actions enforce the same rules). Deactivation is
-// per challenge and lives on the challenge's Participant Roster.
-export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSuperAdmin: boolean }) {
+export interface UserDetailProps {
+  user: AdminUserDetail;
+  isSuperAdmin: boolean;
+}
+
+/**
+ * Renders an individual user's Admin Console profile, role selector, CSV
+ * exports, and SuperAdmin purge action.
+ *
+ * SuperAdmins may set any role and permanently delete; regular admins can only
+ * promote General Users to Admin (server actions enforce matching rules).
+ * Per-challenge deactivation lives on the challenge Participant Roster.
+ *
+ * @param props - Live user detail payload and caller SuperAdmin privilege flag.
+ * @returns Rendered admin user detail view.
+ */
+export function UserDetail({
+  user,
+  isSuperAdmin,
+}: UserDetailProps): React.JSX.Element {
   const router = useRouter();
   const [expandedParticipation, setExpandedParticipation] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roleSavedNotice, setRoleSavedNotice] = useState(false);
   const [isSaving, startSaving] = useTransition();
 
-  const runMutation = (mutation: () => Promise<{ error?: string }>, onSuccess?: () => void) => {
+  const runMutation = (
+    mutation: () => Promise<{ error?: string }>,
+    onSuccess?: () => void,
+  ): void => {
     setError(null);
     startSaving(async () => {
       const result = await mutation();
@@ -62,50 +89,77 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
     });
   };
 
-  const handleRoleChange = (role: UserRole) => {
+  const handleRoleChange = (role: UserRole): void => {
     runMutation(
       () => updateUserRole(user.id, role),
       () => {
         setRoleSavedNotice(true);
         setTimeout(() => setRoleSavedNotice(false), 2000);
-      }
+      },
     );
   };
 
-  const exportParticipationCsv = () => {
-    const rows = user.actions.map((a) => ({
-      Challenge: a.challengeName ?? "",
-      Action: a.actionType,
-      Category: CATEGORY_LABELS[a.category],
-      Points: a.points,
-      CompletedAt: formatDateTime(a.date),
-      Notes: a.note ?? "",
+  const exportParticipationCsv = (): void => {
+    const rows = user.actions.map((actionItem) => ({
+      Challenge: actionItem.challengeName ?? "",
+      Action: actionItem.actionType,
+      Category: CATEGORY_LABELS[actionItem.category],
+      Points: actionItem.points,
+      CompletedAt: formatDateTime(actionItem.date),
+      Notes: actionItem.note ?? "",
     }));
     downloadCsv(`${user.name.replace(/\s+/g, "_")}_participation.csv`, rows);
   };
 
-  const exportActivityLogsCsv = () => {
-    const rows = user.activityLogs.map((l) => ({
-      Action: l.action,
-      Details: l.details ?? "",
-      Timestamp: formatDateTime(l.timestamp),
+  const exportActivityLogsCsv = (): void => {
+    const rows = user.activityLogs.map((logEntry) => ({
+      Action: logEntry.action,
+      Details: logEntry.details ?? "",
+      Timestamp: formatDateTime(logEntry.timestamp),
     }));
     downloadCsv(`${user.name.replace(/\s+/g, "_")}_activity.csv`, rows);
   };
 
   const stats = [
-    { title: "Lifetime Points", value: user.lifetimePoints.toLocaleString(), icon: Star, color: "text-purple-600 bg-purple-50" },
-    { title: "Current Streak", value: `${user.streak} days`, icon: Flame, color: "text-orange-600 bg-orange-50" },
-    { title: "Actions Logged", value: user.actions.length, icon: Leaf, color: "text-emerald-600 bg-emerald-50" },
-    { title: "Joined Date", value: formatDate(user.joinedAt), icon: CalendarDays, color: "text-blue-600 bg-blue-50" },
+    {
+      title: "Lifetime Points",
+      value: user.lifetimePoints.toLocaleString(),
+      icon: Star,
+      color: "text-purple-600 bg-purple-50",
+    },
+    {
+      title: "Current Streak",
+      value: `${user.streak} days`,
+      icon: Flame,
+      color: "text-orange-600 bg-orange-50",
+    },
+    {
+      title: "Actions Logged",
+      value: user.actions.length,
+      icon: Leaf,
+      color: "text-emerald-600 bg-emerald-50",
+    },
+    {
+      title: "Joined Date",
+      value: formatDate(user.joinedAt),
+      icon: CalendarDays,
+      color: "text-blue-600 bg-blue-50",
+    },
   ];
 
-  const roleOptions: UserRole[] = isSuperAdmin ? ROLE_OPTIONS : ["GENERAL_USER", "ADMIN"];
-  // Invitees have no Clerk account yet, so there is no role or sign-in to change until they sign up
+  const roleOptions: UserRole[] = isSuperAdmin
+    ? ROLE_OPTIONS
+    : ["GENERAL_USER", "ADMIN"];
+  // Invitees lack a Clerk account yet, so role updates stay locked until sign-up
   const isInvited = user.status === "INVITED";
-  const canEditRole = !isInvited && !user.roleManagedByEnv && (isSuperAdmin || user.role === "GENERAL_USER");
+  const canEditRole =
+    !isInvited &&
+    !user.roleManagedByEnv &&
+    (isSuperAdmin || user.role === "GENERAL_USER");
 
-  const visibleParticipation = expandedParticipation ? user.actions : user.actions.slice(0, 5);
+  const visibleParticipation = expandedParticipation
+    ? user.actions
+    : user.actions.slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -151,8 +205,8 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
               </p>
               {isInvited && (
                 <p className="text-xs text-sky-700 mt-1">
-                  Invitation sent {formatDate(user.joinedAt)}. Waiting for them to sign up; re-invite from
-                  Invite Users to resend the email.
+                  Invitation sent {formatDate(user.joinedAt)}. Waiting for them
+                  to sign up; re-invite from Invite Users to resend the email.
                 </p>
               )}
             </div>
@@ -167,8 +221,9 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
                 subtitle="Their email link will stop working"
                 description={
                   <p>
-                    <strong className="text-slate-900">{user.email}</strong> will be removed from the directory
-                    and their invitation link revoked. You can invite them again later.
+                    <strong className="text-slate-900">{user.email}</strong>{" "}
+                    will be removed from the directory and their invitation link
+                    revoked. You can invite them again later.
                   </p>
                 }
                 confirmLabel="Revoke Invitation"
@@ -185,10 +240,13 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
                 subtitle="This cannot be undone"
                 description={
                   <p>
-                    Deleting <strong className="text-slate-900">{user.name}</strong> removes their login,{" "}
-                    {user.actions.length} logged actions ({user.lifetimePoints.toLocaleString()} pts), team
-                    memberships, and challenge enrollments. Team and challenge totals will drop. Deactivate
-                    instead to block access but keep their contributions.
+                    Deleting{" "}
+                    <strong className="text-slate-900">{user.name}</strong>{" "}
+                    removes their login, {user.actions.length} logged actions (
+                    {user.lifetimePoints.toLocaleString()} pts), team
+                    memberships, and challenge enrollments. Team and challenge
+                    totals will drop. Deactivate instead to block access but keep
+                    their contributions.
                   </p>
                 }
                 confirmLabel="Delete Permanently"
@@ -219,7 +277,9 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
             {canEditRole ? (
               <select
                 value={user.role}
-                onChange={(e) => handleRoleChange(e.target.value as UserRole)}
+                onChange={(event) =>
+                  handleRoleChange(event.target.value as UserRole)
+                }
                 disabled={isSaving}
                 aria-label="Change role"
                 className="mt-1 w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:opacity-60"
@@ -250,7 +310,9 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
                     <GroupIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     {team.name}
                     {team.challengeName && (
-                      <span className="text-xs font-normal text-slate-400">· {team.challengeName}</span>
+                      <span className="text-xs font-normal text-slate-400">
+                        · {team.challengeName}
+                      </span>
                     )}
                   </li>
                 ))}
@@ -304,12 +366,19 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {user.challengePoints.map((item) => {
-                  // Challenges have no point targets yet, so progress is relative to the user's total
-                  const pct = user.lifetimePoints > 0 ? Math.round((item.points / user.lifetimePoints) * 100) : 0;
+                  // Challenges have no point targets yet, so share is relative
+                  const pct =
+                    user.lifetimePoints > 0
+                      ? Math.round((item.points / user.lifetimePoints) * 100)
+                      : 0;
                   return (
                     <tr key={item.challengeId}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{item.challengeName}</td>
-                      <td className="px-4 py-3 text-right font-semibold text-emerald-700">{item.points} pts</td>
+                      <td className="px-4 py-3 font-medium text-slate-900">
+                        {item.challengeName}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold text-emerald-700">
+                        {item.points} pts
+                      </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
@@ -318,7 +387,10 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="text-xs font-semibold text-slate-600 w-10 text-right">{pct}%</span>
+                          {/* Tailwind utility lines kept contiguous. */}
+                          <span className="text-xs font-semibold text-slate-600 w-10 text-right">
+                            {pct}%
+                          </span>
                         </div>
                       </td>
                     </tr>
@@ -336,9 +408,13 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
           <div>
             <div className="flex items-center gap-2">
               <History className="w-5 h-5 text-emerald-600" />
-              <h2 className="text-base font-semibold text-slate-900">Participation Log ({user.actions.length})</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                Participation Log ({user.actions.length})
+              </h2>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">Sustainability actions logged, newest first.</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Sustainability actions logged, newest first.
+            </p>
           </div>
           {user.actions.length > 0 && (
             <button
@@ -370,16 +446,26 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
               <tbody className="divide-y divide-slate-100">
                 {visibleParticipation.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/60">
-                    <td className="px-4 py-3 font-medium text-slate-900">{item.challengeName ?? "—"}</td>
-                    <td className="px-4 py-3 text-slate-800">{item.actionType}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      {item.challengeName ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 text-slate-800">
+                      {item.actionType}
+                    </td>
                     <td className="px-4 py-3">
                       <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
                         {CATEGORY_LABELS[item.category]}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{formatDateTime(item.date)}</td>
-                    <td className="px-4 py-3 text-xs text-slate-500 max-w-xs truncate">{item.note || "—"}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-emerald-700">+{item.points} pts</td>
+                    <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                      {formatDateTime(item.date)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-500 max-w-xs truncate">
+                      {item.note || "—"}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-emerald-700">
+                      +{item.points} pts
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -413,7 +499,9 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-purple-600" />
-            <h2 className="text-base font-semibold text-slate-900">Admin Activity Log ({user.activityLogs.length})</h2>
+            <h2 className="text-base font-semibold text-slate-900">
+              Admin Activity Log ({user.activityLogs.length})
+            </h2>
           </div>
           {user.activityLogs.length > 0 && (
             <button
@@ -429,7 +517,9 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
         <p className="text-xs text-slate-500">Role and status changes made to this account.</p>
 
         {user.activityLogs.length === 0 ? (
-          <p className="text-sm text-slate-400 py-3">No admin activity recorded for this participant.</p>
+          <p className="text-sm text-slate-400 py-3">
+            No admin activity recorded for this participant.
+          </p>
         ) : (
           <div className="border border-slate-100 rounded-xl overflow-hidden">
             <table className="w-full text-xs">
@@ -443,9 +533,15 @@ export function UserDetail({ user, isSuperAdmin }: { user: AdminUserDetail; isSu
               <tbody className="divide-y divide-slate-100">
                 {user.activityLogs.map((log) => (
                   <tr key={log.id}>
-                    <td className="px-3 py-2.5 font-semibold text-slate-900">{log.action}</td>
-                    <td className="px-3 py-2.5 text-slate-600">{log.details ?? "—"}</td>
-                    <td className="px-3 py-2.5 text-slate-400 whitespace-nowrap">{formatDateTime(log.timestamp)}</td>
+                    <td className="px-3 py-2.5 font-semibold text-slate-900">
+                      {log.action}
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-600">
+                      {log.details ?? "—"}
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-400 whitespace-nowrap">
+                      {formatDateTime(log.timestamp)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

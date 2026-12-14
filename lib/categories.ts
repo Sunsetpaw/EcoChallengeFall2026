@@ -1,19 +1,67 @@
+/**
+ * @file lib/categories.ts
+ * @description Action category normalization and UI display formatting helpers.
+ */
+
 import { ActionCategory } from "@prisma/client";
 
-export function normalizeActionCategory(category: string | undefined): ActionCategory {
+/**
+ * Maps arbitrary category text or display labels to a canonical Prisma
+ * ActionCategory enum value, defaulting to TRANSPORT when unrecognized.
+ *
+ * @param category - Raw category label or enum string.
+ * @returns Canonical ActionCategory enum member.
+ */
+export function normalizeActionCategory(
+  category: string | undefined,
+): ActionCategory {
   if (!category) return ActionCategory.TRANSPORT;
-  const upper = category.trim().toUpperCase();
-  if (upper in ActionCategory) return upper as ActionCategory;
-  if (upper.includes("TRANS") || upper.includes("BIKE") || upper.includes("COMMUT")) return ActionCategory.TRANSPORT;
-  if (upper.includes("WATER") || upper.includes("H2O")) return ActionCategory.WATER;
-  if (upper.includes("ENERGY") || upper.includes("POWER") || upper.includes("ELEC")) return ActionCategory.ENERGY;
-  if (upper.includes("WASTE") || upper.includes("RECYCL") || upper.includes("ZERO")) return ActionCategory.RECYCLING;
-  if (upper.includes("FOOD") || upper.includes("PLANT") || upper.includes("MEAL")) return ActionCategory.FOOD;
+  const upperCategory = category.trim().toUpperCase();
+  if (upperCategory in ActionCategory) {
+    return upperCategory as ActionCategory;
+  }
+
+  const isTransportKeyword =
+    upperCategory.includes("TRANS") ||
+    upperCategory.includes("BIKE") ||
+    upperCategory.includes("COMMUT");
+  if (isTransportKeyword) return ActionCategory.TRANSPORT;
+
+  const isWaterKeyword =
+    upperCategory.includes("WATER") || upperCategory.includes("H2O");
+  if (isWaterKeyword) return ActionCategory.WATER;
+
+  const isEnergyKeyword =
+    upperCategory.includes("ENERGY") ||
+    upperCategory.includes("POWER") ||
+    upperCategory.includes("ELEC");
+  if (isEnergyKeyword) return ActionCategory.ENERGY;
+
+  const isRecyclingKeyword =
+    upperCategory.includes("WASTE") ||
+    upperCategory.includes("RECYCL") ||
+    upperCategory.includes("ZERO");
+  if (isRecyclingKeyword) return ActionCategory.RECYCLING;
+
+  const isFoodKeyword =
+    upperCategory.includes("FOOD") ||
+    upperCategory.includes("PLANT") ||
+    upperCategory.includes("MEAL");
+  if (isFoodKeyword) return ActionCategory.FOOD;
+
   return ActionCategory.TRANSPORT;
 }
 
-export function formatCategoryLabel(cat: ActionCategory | string): string {
-  switch (cat) {
+/**
+ * Formats an ActionCategory enum or legacy label into a clean display label.
+ *
+ * @param categoryLabel - Category enum member or raw label string.
+ * @returns Human-readable category name.
+ */
+export function formatCategoryLabel(
+  categoryLabel: ActionCategory | string,
+): string {
+  switch (categoryLabel) {
     case ActionCategory.TRANSPORT:
     case "TRANSPORT":
     case "Transportation":
@@ -36,6 +84,6 @@ export function formatCategoryLabel(cat: ActionCategory | string): string {
     case "Food":
       return "Food";
     default:
-      return String(cat);
+      return String(categoryLabel);
   }
 }

@@ -278,7 +278,7 @@ export const actionsByCategory = {
 export const allActions: ActionItem[] = Object.values(actionsByCategory).flat();
 
 /**
- * Searches the static fallback collection for an action matching the provided actionType.
+ * Searches the static fallback list for an action matching `actionType`.
  *
  * @param actionType - The unique action title identifier to search.
  * @returns The matching ActionItem if found, otherwise undefined.
