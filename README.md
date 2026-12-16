@@ -253,7 +253,7 @@ All Fall 2026 CISC480-D02 Capstone deliverables are maintained in Markdown and P
 | **Source Code Documentation** | [`code_guidelines.md`](code_guidelines.md) | [`docs/source_code_documentation.pdf`](docs/source_code_documentation.pdf) |
 | **QA Activities Report & Defect Catalog** | [`docs/qa/qa_activities_report.md`](docs/qa/qa_activities_report.md) | [`docs/qa/qa_activities_report.pdf`](docs/qa/qa_activities_report.pdf) |
 | **Participant Console QA Audit (Issue #80)** | [`docs/qa/participant_console_qa_audit.md`](docs/qa/participant_console_qa_audit.md) | — |
-| **Architecture & UX Diagrams** | [`docs/diagrams/`](docs/diagrams/) | Rendered `.png` assets in `docs/diagrams/rendered/` |
+| **Architecture & UX Diagrams** | [`docs/diagrams/`](docs/diagrams/) | Core architecture & E-R `.png` diagrams in `docs/diagrams/approved/`; C4 L4 / UML Class, UML State Machine, UML Activity, Sequence & UX `.mmd`/`.puml` sources + `.png` renders in `docs/diagrams/rendered/` |
 | **Academic Honesty Statement** | [`HONESTY.md`](HONESTY.md) | — |
 
 > **Anonymization & Sharing Note:** Formal grading copies include full author names on title pages per CISC480 §4.1. Prior to external public redistribution, author names may be replaced with `"CISC480-D02 Fall 2026 Team 02"` in document metadata headers. Historical Spring 2026 LaTeX archives are retained under `report/` for reference only.

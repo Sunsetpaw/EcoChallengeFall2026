@@ -1,0 +1,183 @@
+@startuml
+!theme plain
+top to bottom direction
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam packageStyle rectangle
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #166534
+  HeaderBackgroundColor #ECFDF5
+  FontSize 11
+  AttributeFontSize 10
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontStyle bold
+}
+
+title C4 Level 4 (Code Diagram) & UML Class Diagram — Core Domain Services
+
+package "Action Catalog & Overrides (app/actions/admin-actions)" as PkgCatalog {
+  class ActionCatalogService <<server actions>> {
+    +getGlobalActions(filters?): Promise<GlobalActionItem[]>
+    +createGlobalAction(actionData): Promise<GlobalActionItem>
+    +updateGlobalAction(id, updates): Promise<GlobalActionItem>
+    +deleteGlobalAction(id): Promise<void>
+    +getChallengeActions(challengeId): Promise<ChallengeActionItem[]>
+    +addActionToChallenge(challengeId, input): Promise<ActionOperationResult>
+    +updateChallengeAction(id, input): Promise<ActionOperationResult>
+    +contributeActionToGlobalCatalog(id): Promise<ActionOperationResult>
+    -pinInheritedValues(tx, catalogItem, nextValues): Promise<void>
+  }
+
+  interface GlobalActionItem <<interface>> {
+    +id: string
+    +title: string
+    +description: string
+    +category: ActionCategory
+    +points: number
+    +isGlobal: boolean
+  }
+
+  interface ChallengeActionItem <<interface>> {
+    +id: string
+    +actionCatalogId: string
+    +challengeId: string
+    +points: number
+    +pointsOverride?: number | null
+    +titleOverride?: string | null
+  }
+
+  enum ActionCategory <<enumeration>> {
+    WASTE
+    ENERGY
+    TRANSPORT
+    WATER
+    FOOD
+    OTHER
+  }
+}
+
+package "Authorization & RBAC (lib/authz)" as PkgAuth {
+  class AuthzGuard <<module>> {
+    +CLERK_ADMIN_ROLE: "org:admin"
+    +CLERK_SUPERADMIN_ROLE: "org:superadmin"
+    +getEnvSuperAdminEmails(): Set<string>
+    +isSuperAdminUser(user): boolean
+    +isAdminUser(user): boolean
+    +isCurrentUserAdmin(): Promise<boolean>
+    +isCurrentUserSuperAdmin(): Promise<boolean>
+    +requireAdmin(): Promise<boolean>
+    +requireSuperAdmin(): Promise<boolean>
+  }
+
+  enum UserRole <<enumeration>> {
+    SUPERADMIN
+    ADMIN
+    PARTICIPANT
+  }
+}
+
+package "Team Requests Service (lib/team-requests)" as PkgTeamReq {
+  class TeamRequestsService <<module>> {
+    +createTeamRequest(input: CreateTeamRequestInput): Promise<CreatedTeamRequest>
+    +reviewTeamRequest(input: ReviewTeamRequestInput): Promise<ReviewedTeamRequest>
+  }
+
+  interface CreateTeamRequestInput <<interface>> {
+    +clerkId: string
+    +challengeId: string
+    +name: string
+    +message?: string | null
+  }
+
+  interface ReviewTeamRequestInput <<interface>> {
+    +requestId: string
+    +reviewerClerkId: string
+    +status: "APPROVED" | "REJECTED"
+  }
+
+  enum TeamRequestStatus <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+  }
+}
+
+package "Challenge Lifecycle & Logging (lib/challenge-*)" as PkgLifecycle {
+  class ChallengeLifecycle <<module>> {
+    +todayISODate(now?: Date): string
+    +toISODate(date: Date | null): string
+    +statusForDates(startDate, endDate): ChallengeStatus
+    +isClosedStatus(status: ChallengeStatus): boolean
+    +isReopening(from, to): boolean
+    +checkStatusAgainstDates(from, to, start, end): StatusDateCheck | null
+  }
+
+  interface StatusDateCheck <<interface>> {
+    +field: "startDate" | "endDate"
+    +message: string
+  }
+
+  class ChallengeLogging <<module>> {
+    +GRACE_PERIOD_DAYS: 14
+    +challengeEndsAt(endDate: Date): Date
+    +loggingClosesAt(endDate: Date): Date
+    +loggingBlockedReason(challenge, now?): string | null
+    +isVisibleToParticipant(challenge, now?): boolean
+    +isJoinable(challenge, now?): boolean
+  }
+
+  interface LifecycleChallenge <<interface>> {
+    +id: string
+    +status: ChallengeStatus
+    +endDate: Date | null
+  }
+
+  enum ChallengeStatus <<enumeration>> {
+    ACTIVE
+    UPCOMING
+    COMPLETED
+    ARCHIVED
+  }
+}
+
+package "Data Access Layer (lib/db)" as PkgDb {
+  class PrismaDatabase <<singleton>> {
+    +db: PrismaClient
+    +$transaction(fn, options): Promise<T>
+  }
+}
+
+' Vertical stacking via concrete bottom-to-top anchor elements
+ChallengeLifecycle ..> StatusDateCheck : returns
+ChallengeLifecycle ..> ChallengeStatus : evaluates
+ChallengeLogging ..> LifecycleChallenge : validates
+LifecycleChallenge --> ChallengeStatus : status
+
+AuthzGuard ..> UserRole : checks DB role
+AuthzGuard --> PrismaDatabase : queries user
+
+TeamRequestsService ..> CreateTeamRequestInput : accepts
+TeamRequestsService ..> ReviewTeamRequestInput : accepts
+TeamRequestsService ..> TeamRequestStatus : transitions
+TeamRequestsService --> PrismaDatabase : atomic TX + ActivityLog
+
+ActionCatalogService ..> AuthzGuard : requireAdmin / SuperAdmin
+ActionCatalogService ..> GlobalActionItem : produces
+ActionCatalogService ..> ChallengeActionItem : manages
+GlobalActionItem --> ActionCategory : category
+ChallengeActionItem --> ActionCategory : category
+ActionCatalogService --> PrismaDatabase : pinInheritedValues TX
+
+' Force ChallengeLifecycle under PrismaDatabase and TeamRequests under ActionCategory for compact vertical height
+ActionCategory -[hidden]down-> TeamRequestsService
+PrismaDatabase -[hidden]down-> ChallengeLifecycle
+@enduml

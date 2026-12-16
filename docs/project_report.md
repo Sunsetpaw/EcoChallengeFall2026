@@ -93,16 +93,22 @@ GreenStep is engineered as a **3-tier layered modular monolith** built on Next.j
 
 ### 2.1 System Architecture Summary
 
-As illustrated in **Figure 1**, the platform enforces strict separation between the React 19 Presentation Tier, the Next.js 15 Application & Business Logic Tier (`middleware.ts`, `lib/authz.ts`, `app/actions/*`, `app/api/*`, `lib/*`), and the Prisma/Neon Persistence Tier. **Figure 2** shows the C4 System Context across external stakeholders and managed services, while **Figure 3** presents the unified 12-table Entity-Relationship model in `prisma/schema.prisma`.
+GreenStep Employee adopts a modular three-tier Next.js 15 architecture designed for zero-cost serverless scalability and strict server-side governance. The diagrams below summarize the high-level structural and persistence boundaries, while the complete C4 Levels 1–4 model, Structural UML Class diagram, and Behavioral UML Sequence, State Machine, and Activity models are detailed in [Technical Design Document (`docs/technical_design_doc.md`)](technical_design_doc.md).
 
-![3-Tier Layered Client-Server Architecture Pattern](diagrams/rendered/figure1_architecture_pattern.png)  
-*Figure 1: Three-tier layered client-server architecture of GreenStep EcoChallenge showing Next.js 15 presentation, application logic, Prisma data access, and external Clerk/Neon services.*
+**Figure 1** represents the logical 3-tier client-server separation across the React 19 Presentation Tier, the Next.js 15 Application & Business Logic Tier (`middleware.ts`, `lib/authz.ts`, `app/actions/*`, `app/api/*`, `lib/*`), and the Prisma/Neon Persistence Tier. Its purpose is to enforce clean separation of concerns so UI views depend on verified server contracts rather than direct database queries. Within the overall system design, this pattern serves as the structural frame connecting user-facing workflows to database transactions and Clerk session verification.
 
-![C4 Level 1 System Context Diagram](diagrams/rendered/figure3_c4_level1_system_context.png)  
-*Figure 2: C4 Level 1 System Context diagram illustrating interactions among Participants, Municipality Admins, MPCA SuperAdmins, Clerk Auth, and Neon PostgreSQL.*
+![3-Tier Layered Client-Server Architecture Pattern](diagrams/approved/3-Tier%20Layered%20Client-Server%20Architecture%20Pattern.png)  
+*Figure 1: Three-tier layered client-server architecture of GreenStep EcoChallenge showing presentation, application logic, Prisma data access, and external Clerk/Neon services (`docs/diagrams/approved/3-Tier Layered Client-Server Architecture Pattern.png`).*
 
-![Database Entity-Relationship Diagram](diagrams/rendered/figure6_database_er_diagram.png)  
-*Figure 3: Unified Neon PostgreSQL Entity-Relationship diagram matching `prisma/schema.prisma` (11 primary models plus `UserChallenge` and `TeamMember` join entities).*
+**Figure 2** illustrates the **C4 Level 1 (System Context)** diagram, representing the GreenStep platform at the center of external human actors (Participants, Municipality Admins, MPCA SuperAdmins) and managed cloud providers (Clerk Auth, Neon PostgreSQL). Its purpose is to delineate trust, identity, and network boundaries at a stakeholder-accessible level of abstraction. In relation to the overall system design, this context diagram defines every external touchpoint that the C4 Container, Component, Code (Level 4), and Deployment views in `docs/technical_design_doc.md` progressively decompose.
+
+![C4 Level 1 System Context Diagram](diagrams/approved/Architectural%20Design%20-%20C4%20Level%201.png)  
+*Figure 2: C4 Level 1 System Context diagram illustrating interactions among Participants, Municipality Admins, MPCA SuperAdmins, Clerk Auth, and Neon PostgreSQL (`docs/diagrams/approved/Architectural Design - C4 Level 1.png`).*
+
+**Figure 3** presents the unified 12-table PostgreSQL **Entity-Relationship (E-R)** model matching `prisma/schema.prisma`, covering user identity, departments, multi-challenge enrollments (`UserChallenge`), isolated teams, the Global Action Catalog (`ActionCatalog` and `ChallengeAction`), challenge templates, and immutable audit logs (`ActivityLog`). Its purpose is to capture relational keys, uniqueness constraints, and `SetNull` / cascade policies in one canonical schema view. Within the overall system design, this data model underpins tenant isolation, one-way action overrides, and auditable admin operations across all Server Actions and REST endpoints.
+
+![Database Entity-Relationship Diagram](diagrams/approved/E-R%20Diagram.png)  
+*Figure 3: Unified Neon PostgreSQL Entity-Relationship diagram matching `prisma/schema.prisma` (12 tables across users, challenges, teams, action catalogs, templates, and audit logs; `docs/diagrams/approved/E-R Diagram.png`).*
 
 ### 2.2 Participant Console Capabilities
 
@@ -147,23 +153,31 @@ Verified across `app/admin/**`, `app/(admin-public)/admin/unauthorized/page.tsx`
 
 ### 2.4 Visual Walkthrough & Screenshot Status
 
-Figures 4 through 8 provide visual verification of the primary participant and administrative workflows from the baseline `report/figures/` visual archive.
+> **Screenshot Refresh Note:** Figures 4–7 reflect the core participant screens from `report/figures/`, and **Figure 8** shows the verified Administrative Management Console (`/admin`). Newly added Fall 2026 administrative and invite routes (`/join`, `/admin/challenges/[id]/edit`, `/admin/challenges/[id]/actions`, `/admin/actions`, `/admin/users/new`, and `/admin/reports`) remain candidates for additional screenshot expansion.
 
-> **Screenshot Refresh Note for Final Presentation:** Figures 4–8 reflect the verified core layout from the repository's `report/figures/` assets. Before final partner/course presentation, capture and substitute fresh Fall 2026 screenshots for newly added screens: `/join`, `/admin/challenges/[id]/edit`, `/admin/challenges/[id]/actions`, `/admin/actions`, `/admin/users/new`, and `/admin/reports`.
+**Figure 4** captures the public Landing Page (`/`), representing the unauthenticated entry point into GreenStep EcoChallenge with municipal sustainability branding, program highlights, and Clerk sign-in triggers. Its purpose is to orient prospective municipal employees before redirecting them into challenge onboarding or enrollment. Within the overall system design, this screen gates unauthenticated traffic ahead of `middleware.ts` protected dashboard routes.
 
 ![Public Landing Page](../report/figures/screenshot-landing.png)  
 *Figure 4: Public landing page (`/`) featuring GreenStep branding, value-proposition cards, and Clerk sign-in entry point.*
 
+**Figure 5** displays the Participant Dashboard (`/dashboard`), representing an enrolled employee's active workspace with level progress, the challenge switcher, summary statistics, streak badges, and weekly activity charts. Its purpose is to deliver immediate feedback on sustainability points and challenge standing scoped to the selected challenge. In relation to the overall system design, this client-coordinated view aggregates live data from `/api/me`, `/api/stats`, and `/api/actions`.
+
 ![Participant Dashboard](../report/figures/screenshot-dashboard.png)  
 *Figure 5: Participant Dashboard (`/dashboard`) displaying level progress bar, challenge switcher, quick stats, badges, and activity chart.*
+
+**Figure 6** illustrates the Log Action Browser (`/log-action`), representing the interactive catalog of sustainable activities grouped by category (`WASTE`, `ENERGY`, `TRANSPORT`, `WATER`, `FOOD`, `OTHER`) with live search and point values. Its purpose is to let participants select pre-configured actions (reflecting any challenge-specific `ChallengeAction` overrides) and submit verified entries. Within the system design, this interface triggers the validated `POST /api/actions` pipeline modeled behaviorally in `docs/technical_design_doc.md`.
 
 ![Log Action Browser](../report/figures/screenshot-log-action.png)  
 *Figure 6: Participant Action Browser (`/log-action`) displaying category tiles, search, and point-annotated action cards.*
 
+**Figure 7** shows the Leaderboard view inside `/dashboard`, representing dense-ranked individual and team standings across the active challenge context. Its purpose is to drive friendly inter-department and municipal competition without leaking private participant identifiers. Relative to the overall system design, this component consumes aggregated rankings computed server-side by `/api/leaderboard` and scoped to `Team` memberships.
+
 ![Leaderboard View](../report/figures/screenshot-leaderboard.png)  
 *Figure 7: Participant Leaderboard tab showing dense-ranked team and individual standings.*
 
-![Admin Console Overview](../report/figures/screenshot-admin.png)  
+**Figure 8** captures the **Administrative Management Console (`/admin`)**, representing the dedicated governance workspace restricted by `requireAdmin()` / `requireSuperAdmin()` with summary KPIs, Quick Actions, a Live Recent Activity Feed, and Top Participants. Its purpose is to centralize challenge creation, user provisioning, team request moderation, action catalog management, and MPCA compliance reporting in one role-gated interface. Within the overall system design, this console serves as the primary operational hub for Municipality Admins and MPCA SuperAdmins alongside the participant portal.
+
+![Admin Console Overview](figures/screenshot-admin.png)  
 *Figure 8: Administrative Management Console (`/admin`) showcasing KPI cards, quick actions, and live telemetry.*
 
 ---

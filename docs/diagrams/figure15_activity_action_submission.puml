@@ -1,0 +1,81 @@
+@startuml
+!theme plain
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #166534
+  DiamondBackgroundColor #ECFDF5
+  DiamondBorderColor #166534
+  FontSize 11
+}
+skinparam partition {
+  BorderColor #64748B
+  BackgroundColor #FFFFFF
+}
+
+title UML Activity Diagram — Participant Action Submission & Guardrail Pipeline (POST /api/actions)
+
+|Participant Browser|
+start
+:Select action & challenge\n(optional note + photo);
+:POST /api/actions;
+
+|/api/actions Handler|
+if (Clerk auth() userId present?) then (no)
+  :Return HTTP 401 Unauthorized;
+  stop
+else (yes)
+endif
+
+if (category & actionType provided?) then (no)
+  :Return HTTP 400 Bad Request;
+  stop
+else (yes)
+endif
+
+|Lifecycle & Participation Guards|
+:Lookup DB User & enrollments;\nResolve target challengeId;
+
+if (challengeId != global\nAND user not enrolled?) then (yes)
+  :Return HTTP 403\n"Join this challenge before logging";
+  stop
+else (no)
+endif
+
+if (isDeactivatedInChallenge()?) then (yes)
+  :Return HTTP 403\nDeactivated in challenge;
+  stop
+else (no)
+endif
+
+:Evaluate loggingBlockedReason(challenge);
+if (Archived OR >14d Grace Expired?) then (blocked)
+  :Return HTTP 403\nLifecycle / Grace Period error;
+  stop
+else (allowed)
+endif
+
+|/api/actions Handler|
+:Compute bonus points:\nnote ? +10 : 0\nimageUrl ? +15 : 0;
+
+|Neon PostgreSQL (Serializable TX)|
+:Begin Serializable transaction;
+if (Matching action within\nDUPLICATE_SUBMISSION_WINDOW_MS?) then (yes)
+  :Rollback TX\nThrow DUPLICATE_ACTION_SUBMISSION;
+  |/api/actions Handler|
+  :Return HTTP 409 Conflict;
+  stop
+else (no)
+  |Neon PostgreSQL (Serializable TX)|
+  :INSERT Action row;\nCommit transaction;
+endif
+
+:Update User streak &\nlastActionDate timestamp;
+
+|Participant Browser|
+:Return HTTP 200 Action + streak;\nRefresh dashboard KPIs & feed;
+stop
+@enduml

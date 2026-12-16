@@ -15,10 +15,13 @@
 2. [Multiple Architectural Views](#2-multiple-architectural-views)
    - [2.1 Logical 3-Tier Layered Architecture](#21-logical-3-tier-layered-architecture)
    - [2.2 System Landscape View](#22-system-landscape-view)
-   - [2.3 C4 Model Views (Levels 1–3)](#23-c4-model-views-levels-13)
+   - [2.3 C4 Model Views (Levels 1–4) & Structural UML Class Diagram](#23-c4-model-views-levels-14--structural-uml-class-diagram)
    - [2.4 Deployment & Infrastructure View](#24-deployment--infrastructure-view)
 3. [Data Design & Unified Relational Schema](#3-data-design--unified-relational-schema)
-4. [Sequence & Data Flow Design](#4-sequence--data-flow-design)
+4. [Behavioral & Dynamic System Modeling](#4-behavioral--dynamic-system-modeling)
+   - [4.1 UML Sequence Diagrams — Critical Request Flows](#41-uml-sequence-diagrams--critical-request-flows)
+   - [4.2 UML State Machine Diagram — Challenge Lifecycle & 14-Day Grace Period](#42-uml-state-machine-diagram--challenge-lifecycle--14-day-grace-period)
+   - [4.3 UML Activity Diagram — Action Submission & Guardrail Pipeline](#43-uml-activity-diagram--action-submission--guardrail-pipeline)
 5. [Core Algorithms & Domain Logic](#5-core-algorithms--domain-logic)
 6. [API & Server Action Contract Reference](#6-api--server-action-contract-reference)
    - [6.1 REST API Endpoints (`app/api/`)](#61-rest-api-endpoints-appapi)
@@ -37,7 +40,7 @@ GreenStep Employee is structured as a **3-tier layered modular monolith** implem
 3. **Strong Server-Side Boundaries:** Enforces Edge route protection (`middleware.ts`), request-cached RBAC (`lib/authz.ts`), and transactional database invariants (`db.$transaction`).
 4. **Regional Timezone & Payload Hygiene:** Normalizes challenge dates to `America/Chicago` with DST compensation and omits multi-megabyte `Action.imageUrl` base64 payloads on list/export queries.
 
-> **Diagram Note (CISC480 §4.1):** All diagrams in this document are maintained as version-controlled Mermaid sources (`docs/diagrams/figure1..12.mmd`) synchronized with the live codebase and rendered into `docs/diagrams/rendered/*.png`. Corresponding Lucidchart whiteboard originals for Figures 1–6 are archived in the team's CISC480 project folder (`architecture design/`).
+> **Diagram Note (CISC480 §4.1):** Core architectural and database entity-relationship diagrams (3-Tier Layered Architecture, C4 Levels 1–3, and Database E-R Diagram) reside in [`docs/diagrams/approved/`](diagrams/approved/). Supplemental architectural views, C4 Level 4 / UML Class structure, and behavioral UML diagrams (Sequence, State Machine, and Activity views; `figure2`, `figure7`–`figure15`) are maintained as version-controlled Mermaid (`.mmd`) and PlantUML (`.puml`) sources in `docs/diagrams/` and rendered into `docs/diagrams/rendered/*.png`.
 
 ---
 
@@ -45,48 +48,55 @@ GreenStep Employee is structured as a **3-tier layered modular monolith** implem
 
 ### 2.1 Logical 3-Tier Layered Architecture
 
-**Figure 1** depicts the separation of concerns across the Presentation Tier (React 19 Client and Server Components), Application/Logic Tier (Edge Middleware, RBAC Guards, 10 Server Action modules, 14 REST Route Handlers, and `lib/*` domain services), and Data Access Tier (`lib/db.ts` Prisma singleton and PostgreSQL schema).
+**Figure 1** represents the horizontal separation of the GreenStep platform into three distinct architectural tiers: the Presentation Tier (React 19 Client and Server Components), the Application & Business Logic Tier (`middleware.ts`, `lib/authz.ts`, Server Actions, Route Handlers, and `lib/*` domain services), and the Persistence & External Services Tier (Prisma ORM, Neon PostgreSQL, and Clerk Auth). Its purpose is to establish strict unidirectional dependency rules so that UI components never embed raw SQL or bypass authorization boundaries. Within the overall system design, this layered blueprint acts as the foundational backbone upon which all participant workflows and admin governance modules are organized.
 
-![3-Tier Layered Client-Server Architecture](diagrams/rendered/figure1_architecture_pattern.png)  
-*Figure 1: Logical 3-tier layered client-server architecture pattern (`docs/diagrams/figure1_architecture_pattern.mmd`).*
+![3-Tier Layered Client-Server Architecture](diagrams/approved/3-Tier%20Layered%20Client-Server%20Architecture%20Pattern.png)  
+*Figure 1: Logical 3-tier layered client-server architecture pattern (`docs/diagrams/approved/3-Tier Layered Client-Server Architecture Pattern.png`).*
 
 ### 2.2 System Landscape View
 
-**Figure 2** shows the broader MPCA / Minnesota GreenStep ecosystem, highlighting how external SaaS dependencies (Clerk Auth, Neon PostgreSQL, Vercel) integrate with the three user personas.
+**Figure 2** represents the external ecosystem surrounding the EcoChallenge platform, depicting the three primary human actor groups (Municipal Participants, Municipality Admins, and MPCA SuperAdmins) alongside third-party cloud dependencies. Its purpose is to clarify organizational ownership and identity/storage delegation across Minnesota GreenStep Cities stakeholders, Clerk authentication, Vercel hosting, and Neon Serverless PostgreSQL. In relation to the overall system design, this landscape view frames the operational boundaries prior to drilling into internal software containers and modules.
 
 ![System Landscape View](diagrams/rendered/figure2_system_landscape.png)  
 *Figure 2: System landscape diagram illustrating MPCA stakeholders, GreenStep web platform, and external cloud providers (`docs/diagrams/figure2_system_landscape.mmd`).*
 
-### 2.3 C4 Model Views (Levels 1–3)
+### 2.3 C4 Model Views (Levels 1–4) & Structural UML Class Diagram
 
-- **C4 Level 1 — System Context (Figure 3):** Defines trust and protocol boundaries between Participants, Municipality Admins, MPCA SuperAdmins, Clerk Auth, and Neon PostgreSQL.
-- **C4 Level 2 — Container Diagram (Figure 4):** Separates the browser-executed React 19 Client Container from the Vercel-hosted Next.js 15 Server Container and external managed containers.
-- **C4 Level 3 — Component Diagram (Figure 5):** Decomposes the Next.js Serverless Container into `middleware.ts`, `lib/authz.ts`, RSC pages, Server Actions (`app/actions/*`), API Route Handlers (`app/api/*`), Domain Services (`lib/*`), and `lib/db.ts`.
+**Figure 3** shows the **C4 Level 1 (System Context)** diagram, representing the GreenStep EcoChallenge application as a unified system node interacting with Participants, Municipality Admins, MPCA SuperAdmins, Clerk Auth, and Neon PostgreSQL. Its purpose is to establish high-level trust boundaries, authentication handoffs, and data persistence responsibilities for both technical and non-technical stakeholders. Within the overall architecture, it anchors all downstream C4 refinements by defining the exact external actors and protocol edges that internal containers must serve.
 
-![C4 Level 1 System Context](diagrams/rendered/figure3_c4_level1_system_context.png)  
-*Figure 3: C4 Level 1 System Context diagram (`docs/diagrams/figure3_c4_level1_system_context.mmd`).*
+![C4 Level 1 System Context](diagrams/approved/Architectural%20Design%20-%20C4%20Level%201.png)  
+*Figure 3: C4 Level 1 System Context diagram (`docs/diagrams/approved/Architectural Design - C4 Level 1.png`).*
 
-![C4 Level 2 Container Diagram](diagrams/rendered/figure4_c4_level2_container.png)  
-*Figure 4: C4 Level 2 Container diagram (`docs/diagrams/figure4_c4_level2_container.mmd`).*
+**Figure 4** presents the **C4 Level 2 (Container)** diagram, zooming into the primary deployable runtime containers inside the GreenStep boundary: the browser-executed React 19 Single-Page / Client Container and the Vercel-hosted Next.js 15 Full-Stack Server Container connected to Clerk and Neon PostgreSQL. Its purpose is to delineate client-side interactivity (optimistic UI, chart rendering, URL state persistence) from server-side execution (RSC rendering, Edge middleware, API routes, and DB pooling). In the overall system design, this view clarifies how network requests, session cookies, and TLS database connections traverse process boundaries.
 
-![C4 Level 3 Component Diagram](diagrams/rendered/figure5_c4_level3_component.png)  
-*Figure 5: C4 Level 3 Component diagram of the Next.js 15 Serverless Backend (`docs/diagrams/figure5_c4_level3_component.mmd`).*
+![C4 Level 2 Container Diagram](diagrams/approved/Architectural%20Design%20-%20C4%20Level%202.png)  
+*Figure 4: C4 Level 2 Container diagram (`docs/diagrams/approved/Architectural Design - C4 Level 2.png`).*
+
+**Figure 5** illustrates the **C4 Level 3 (Component)** diagram, decomposing the Next.js 15 Server Container into cohesive internal building blocks including `middleware.ts`, `lib/authz.ts`, Server Components, `app/actions/*`, `app/api/*`, shared `lib/*` domain modules, and the `lib/db.ts` Prisma singleton. Its purpose is to show how route protection, RBAC enforcement, validation, and data-access concerns are modularized across the codebase. Relative to the rest of the architecture, this component view connects high-level container responsibilities directly to concrete source folders ahead of code-level class analysis.
+
+![C4 Level 3 Component Diagram](diagrams/approved/Architectural%20Design%20-%20C4%20Level%203.png)  
+*Figure 5: C4 Level 3 Component diagram of the Next.js 15 Serverless Backend (`docs/diagrams/approved/Architectural Design - C4 Level 3.png`).*
+
+**Figure 6** provides the **C4 Level 4 (Code Diagram)** paired with a **Structural UML Class Diagram** of the core TypeScript domain modules, interfaces, enumerations, and singleton data-access dependencies across `lib/authz.ts`, `lib/challenge-lifecycle.ts`, `lib/challenge-logging.ts`, `lib/team-requests.ts`, `app/actions/admin-actions.ts`, and `lib/db.ts`. Its purpose is to document the exact exported function signatures, interface contracts (`GlobalActionItem`, `ChallengeActionItem`, `LifecycleChallenge`, `StatusDateCheck`, `CreateTeamRequestInput`, `ReviewTeamRequestInput`), and enum constraints (`UserRole`, `ChallengeStatus`, `ActionCategory`, `TeamRequestStatus`) that enforce business rules in code. Within the overall system design, this Level 4 structural view bridges the architectural abstractions of C4 Levels 1–3 directly to maintainable TypeScript implementation units.
+
+![C4 Level 4 Code and UML Class Diagram](diagrams/rendered/figure13_c4_level4_code.png)  
+*Figure 6: C4 Level 4 (Code Diagram) and structural UML Class diagram of core domain services (`docs/diagrams/figure13_c4_level4_code.puml`).*
 
 ### 2.4 Deployment & Infrastructure View
 
-**Figure 6** details the runtime deployment topology across client browsers, Vercel Edge/Serverless runtimes, Clerk SaaS, Neon PostgreSQL (TLS port 5432), and the planned Issue #61 Cloud Object Storage target.
+**Figure 7** details the physical deployment and network topology across end-user browsers, Vercel Edge & Serverless runtimes, Clerk SaaS, Neon Serverless PostgreSQL (TLS port `5432`), and the planned Issue #61 Cloud Object Storage target. Its purpose is to specify how compute instances, environment secrets, connection pooling, and database TLS boundaries operate in staging and production under zero-cost serverless constraints. In the overall system design, this diagram guides DevOps handoff and capacity planning by tying application containers to concrete cloud infrastructure providers.
 
 ![Deployment View](diagrams/rendered/figure7_deployment_view.png)  
-*Figure 6: Deployment and runtime infrastructure topology (`docs/diagrams/figure7_deployment_view.mmd`).*
+*Figure 7: Deployment and runtime infrastructure topology (`docs/diagrams/figure7_deployment_view.mmd`).*
 
 ---
 
 ## 3. Data Design & Unified Relational Schema
 
-The database schema in `prisma/schema.prisma` defines **11 domain models** (`User`, `Department`, `Challenge`, `UserChallenge`, `Team`, `TeamMember`, `Action`, `TeamRequest`, `ActionCatalog`, `ChallengeAction`, `ChallengeTemplate`, `ActivityLog` — 12 tables total) and **5 enums** (`ActionCategory`, `UserRole`, `UserStatus`, `ChallengeStatus`, `TeamRequestStatus`).
+The database schema in `prisma/schema.prisma` defines **12 relational models** (`User`, `Department`, `Challenge`, `UserChallenge`, `Team`, `TeamMember`, `Action`, `TeamRequest`, `ActionCatalog`, `ChallengeAction`, `ChallengeTemplate`, `ActivityLog`) and **5 enums** (`ActionCategory`, `UserRole`, `UserStatus`, `ChallengeStatus`, `TeamRequestStatus`). **Figure 8** presents the complete Entity-Relationship (E-R) diagram capturing all tables, primary/foreign keys, cardinality constraints, and cascading relationships. Its purpose is to serve as the authoritative relational blueprint showing how multi-challenge isolation (`UserChallenge`, `ChallengeAction`), team memberships, and immutable audit logs (`ActivityLog`) coexist without data duplication. Within the overall system design, this schema underpins every Server Action and REST API query executed by the Application Tier through `lib/db.ts`.
 
-![Unified Database Entity-Relationship Diagram](diagrams/rendered/figure6_database_er_diagram.png)  
-*Figure 7: Unified Neon PostgreSQL Entity-Relationship diagram matching `prisma/schema.prisma` (`docs/diagrams/figure6_database_er_diagram.mmd`).*
+![Unified Database Entity-Relationship Diagram](diagrams/approved/E-R%20Diagram.png)  
+*Figure 8: Unified Neon PostgreSQL Entity-Relationship diagram matching `prisma/schema.prisma` (`docs/diagrams/approved/E-R Diagram.png`).*
 
 ### Key Schema Design Decisions
 
@@ -97,18 +107,40 @@ The database schema in `prisma/schema.prisma` defines **11 domain models** (`Use
 
 ---
 
-## 4. Sequence & Data Flow Design
+## 4. Behavioral & Dynamic System Modeling
 
-**Figures 8, 9, and 10** trace the three highest-risk runtime workflows in the system: (1) participant action logging with grace-period and duplicate protection, (2) one-way Global Action Catalog override pinning, and (3) evergreen `/join` onboarding.
+While Sections 2 and 3 describe the static structure of containers, TypeScript modules, and database relations, this section models runtime behavior across three distinct UML behavioral diagram views: **Sequence Diagrams** (time-ordered inter-component calls), a **State Machine Diagram** (challenge lifecycle transitions), and an **Activity Diagram** (end-to-end API validation and transaction control flow).
+
+### 4.1 UML Sequence Diagrams — Critical Request Flows
+
+**Figure 9** illustrates the **UML Sequence Diagram** for participant eco-action submission via `POST /api/actions`, tracing interactions from the browser form through Clerk authentication, enrollment and deactivation checks, Central Time grace-period validation, and Prisma `Serializable` transactions. Its purpose is to document the exact temporal ordering of security guards and race-condition locks that prevent unauthorized logging and accidental double submissions within the 10-second deduplication window. Within the overall system design, this sequence guarantees that points and daily streaks remain consistent across concurrent client requests.
 
 ![Data Flow and Sequence for Action Logging](diagrams/rendered/figure8_dataflow_log_action.png)  
-*Figure 8: Sequence and data flow for `POST /api/actions` covering enrollment, deactivation, Central Time grace period, and `Serializable` duplicate guards (`docs/diagrams/figure8_dataflow_log_action.mmd`).*
+*Figure 9: UML Sequence diagram for `POST /api/actions` covering enrollment, deactivation, Central Time grace period, and `Serializable` duplicate guards (`docs/diagrams/figure8_dataflow_log_action.mmd`).*
+
+**Figure 10** presents the **UML Sequence Diagram** for the **One-Way Global Action Catalog** workflow inside `app/actions/admin-actions.ts`, contrasting global catalog edits against challenge-specific override updates. Its purpose is to demonstrate how `pinInheritedValues` preserves existing challenge point values and titles inside a database transaction whenever a SuperAdmin modifies a master catalog item, while explicitly overridden `ChallengeAction` records remain isolated. In relation to the overall system design, this behavioral contract prevents retroactive score distortion across active municipal competitions.
 
 ![One-Way Catalog Sequence Diagram](diagrams/rendered/figure9_seq_oneway_catalog.png)  
-*Figure 9: Sequence diagram for One-Way Global Action Catalog updates via `pinInheritedValues` and local `ChallengeAction` overrides (`docs/diagrams/figure9_seq_oneway_catalog.mmd`).*
+*Figure 10: UML Sequence diagram for One-Way Global Action Catalog updates via `pinInheritedValues` and local `ChallengeAction` overrides (`docs/diagrams/figure9_seq_oneway_catalog.mmd`).*
+
+**Figure 11** depicts the **UML Sequence Diagram** for evergreen `/join?code=&dept=` onboarding and pre-provisioned user linking across `app/join/page.tsx`, `app/onboarding/page.tsx`, and Clerk authentication. Its purpose is to map how pre-created users, unauthenticated visitors, and already-authenticated employees converge on idempotent challenge enrollment without duplicate account creation. Relative to the broader system design, this flow operationalizes the low-friction invitation mechanism required by MPCA city coordinators.
 
 ![Evergreen Join Onboarding Sequence Diagram](diagrams/rendered/figure10_seq_evergreen_join.png)  
-*Figure 10: Sequence diagram for evergreen `/join?code=&dept=` invitation dispatch and first-login email linking (`docs/diagrams/figure10_seq_evergreen_join.mmd`).*
+*Figure 11: UML Sequence diagram for evergreen `/join?code=&dept=` invitation dispatch and first-login email linking (`docs/diagrams/figure10_seq_evergreen_join.mmd`).*
+
+### 4.2 UML State Machine Diagram — Challenge Lifecycle & 14-Day Grace Period
+
+**Figure 12** models the **UML State Machine Diagram** governing every `Challenge` entity across `UPCOMING`, `ACTIVE`, post-challenge `COMPLETED` sub-states (`InGracePeriod` and `GraceExpired`), and `ARCHIVED`, reflecting the rules in `lib/challenge-lifecycle.ts` and `lib/challenge-logging.ts`. Its purpose is to formalize all valid state transitions, calendar/time guards (`GRACE_PERIOD_DAYS = 14` anchored to `23:59:59.999` `America/Chicago` via `loggingClosesAt`), and admin reopening constraints (`checkStatusAgainstDates` and `isReopening`). Within the overall system design, this state machine ensures consistent enforcement of switcher visibility, `/join` availability, and `HTTP 403` action-logging lockouts across both UI components and backend APIs.
+
+![UML State Machine Diagram for Challenge Lifecycle](diagrams/rendered/figure14_state_challenge_lifecycle.png)  
+*Figure 12: UML State Machine diagram illustrating `ChallengeStatus` transitions, the 14-day Central Time grace period, and admin reopening validation (`docs/diagrams/figure14_state_challenge_lifecycle.puml`).*
+
+### 4.3 UML Activity Diagram — Action Submission & Guardrail Pipeline
+
+**Figure 13** presents a swimlane **UML Activity Diagram** tracing the control flow, validation branches, and transactional commit path of `POST /api/actions` across four partitions: `Participant Browser`, `/api/actions Handler`, `Lifecycle & Participation Guards`, and `Neon PostgreSQL (Serializable TX)`. Its purpose is to visualize every decision diamond—Clerk authentication (`401`), payload validation (`400`), challenge membership and deactivation checks (`403`), grace-period expiration (`403`), bonus point computation (`+10` note, `+15` image), and duplicate suppression (`409` / `P2034`)—together with happy-path streak updates (`200`). In the overall system design, this behavioral flowchart clarifies error-handling short-circuits and atomic database side effects for developers maintaining or testing the core logging pipeline.
+
+![UML Activity Diagram for Participant Action Submission](diagrams/rendered/figure15_activity_action_submission.png)  
+*Figure 13: Swimlane UML Activity diagram mapping `POST /api/actions` validation, guardrails, bonus calculation, and `Serializable` persistence (`docs/diagrams/figure15_activity_action_submission.puml`).*
 
 ---
 
