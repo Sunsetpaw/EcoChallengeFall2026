@@ -413,6 +413,11 @@ export async function updateDepartment(
         where: { id },
         data: { name, description: input.description?.trim() || null },
       }),
+      // Members' legacy departmentName must follow the rename
+      db.user.updateMany({
+        where: { departmentId: id },
+        data: { departmentName: name },
+      }),
       db.activityLog.create({
         data: {
           userId: actor?.id,
@@ -482,7 +487,11 @@ export async function setDepartmentMember(
     await db.$transaction([
       db.user.update({
         where: { id: userId },
-        data: { departmentId: member ? departmentId : null },
+        // Keep the legacy name in sync: the Users table and CSV read it
+        data: {
+          departmentId: member ? departmentId : null,
+          departmentName: member ? department.name : null,
+        },
       }),
       db.activityLog.create({
         data: {
