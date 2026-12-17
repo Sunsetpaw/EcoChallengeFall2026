@@ -48,19 +48,19 @@ GreenStep serves three user groups with distinct expectations and technical comf
 
 ## 3. Visual User Story Map
 
-**Figure 1** illustrates the complete GreenStep User Story Map across six backbone activities—*Onboard & Access*, *Log Eco-Actions*, *Track Progress & Compete*, *Manage Teams & Groups*, *Govern Challenges & Catalog*, and *Audit & Export Compliance*—spanning Release 1 (Spring 2026 MVP), Release 2 (Fall 2026 Sprints 1–4 hardening), and Release 3 (Next-Semester Roadmap).
+**Figure 1** represents the complete GreenStep **User Story Map**, organizing platform functionality across six horizontal backbone activities (*Onboard & Access*, *Log Eco-Actions*, *Track Progress & Compete*, *Manage Teams & Groups*, *Govern Challenges & Catalog*, and *Audit & Export Compliance*) and three release slices (Spring 2026 MVP, Fall 2026 Sprints 1–4 hardening, and the next-semester roadmap). Its purpose is to align functional user capabilities cleanly with iterative capstone milestones so engineering and product stakeholders share one prioritized backlog view. Within the overall system design, this story map links user-facing interaction requirements directly to the Next.js routes, Server Actions, and Prisma entities documented in `docs/technical_design_doc.md`.
 
 ![GreenStep User Story Map](diagrams/rendered/figure11_user_story_map.png)  
-*Figure 1: Visual User Story Map organizing backbone activities across Spring 2026 MVP, Fall 2026 Sprints 1–4 deliverables, and Release 3 roadmap items.*
+*Figure 1: Visual User Story Map organizing backbone activities across Spring 2026 MVP, Fall 2026 Sprints 1–4 deliverables, and Release 3 roadmap items (`docs/diagrams/figure11_user_story_map.mmd`).*
 
 ---
 
 ## 4. Interaction Flows & Information Architecture
 
-**Figure 2** maps the end-to-end navigation and decision paths across Participant, Admin, and SuperAdmin journeys verified in `app/`.
+**Figure 2** illustrates the end-to-end **UX User Journeys & Information Architecture** verified across the App Router tree (`app/`), contrasting Participant paths (`/join`, `/onboarding`, `/dashboard`, `/log-action`, `/profile`) with role-guarded Admin and SuperAdmin routes (`/admin/*`, `/admin/unauthorized`). Its purpose is to document route transitions, authentication/RBAC redirects, and error/guardrail recovery flows so designers and engineers maintain consistent navigation states. Relative to the overall system design, this diagram connects surface-level UI navigation directly to the edge middleware (`middleware.ts`), authorization guards (`lib/authz.ts`), and lifecycle rules enforced on the server.
 
 ![GreenStep User Journeys](diagrams/rendered/figure12_ux_user_journeys.png)  
-*Figure 2: Primary interaction flows across Participant Console (`/join`, `/onboarding`, `/dashboard`, `/log-action`) and Admin Console (`/admin/*`, `/admin/unauthorized`).*
+*Figure 2: Primary interaction flows across Participant Console (`/join`, `/onboarding`, `/dashboard`, `/log-action`) and Admin Console (`/admin/*`, `/admin/unauthorized`) (`docs/diagrams/figure12_ux_user_journeys.mmd`).*
 
 ### Key Interface Patterns Implemented
 

@@ -1,0 +1,60 @@
+@startuml
+!theme plain
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #166534
+  StartColor #166534
+  EndColor #1E293B
+  FontSize 12
+}
+
+title UML State Machine Diagram — Challenge Lifecycle & 14-Day Logging Grace Period
+
+[*] --> UPCOMING : Admin creates challenge\n[startDate > todayISODate()]
+[*] --> ACTIVE : Admin creates challenge\n[startDate <= todayISODate() <= endDate]\n/ statusForDates()
+
+state UPCOMING {
+  UPCOMING : isJoinable() = true\nloggingBlockedReason() = null\nVisible in switcher & /join
+}
+
+state ACTIVE {
+  ACTIVE : isJoinable() = true\nloggingBlockedReason() = null\nFull participant logging enabled
+}
+
+UPCOMING --> ACTIVE : Calendar reaches startDate\n/ cron or date transition
+UPCOMING --> ARCHIVED : Admin archives early
+ACTIVE --> ARCHIVED : Admin archives early
+
+state COMPLETED <<choice>>
+
+ACTIVE --> COMPLETED : now > challengeEndsAt(endDate)\nOR Admin marks COMPLETED
+
+state "Post-Challenge States (COMPLETED / Grace Window)" as PostGroup {
+  state InGracePeriod {
+    InGracePeriod : endDate < now <= loggingClosesAt(endDate)\n(endDate + 14 days at 23:59 America/Chicago)\nisVisibleToParticipant() = true\nisJoinable() = true\nloggingBlockedReason() = null\nLate logging allowed
+  }
+
+  state GraceExpired {
+    GraceExpired : now > loggingClosesAt(endDate)\nisVisibleToParticipant() = false\nHidden from participant switcher\nPOST /api/actions -> HTTP 403
+  }
+}
+
+COMPLETED --> InGracePeriod : [within GRACE_PERIOD_DAYS = 14]
+COMPLETED --> GraceExpired : [past 14-day Central Time window]
+InGracePeriod --> GraceExpired : 14-day grace window elapses\n/ loggingBlockedReason() returns 403 reason
+
+state ARCHIVED {
+  ARCHIVED : isVisibleToParticipant() = false\nisJoinable() = false\nloggingBlockedReason() = "archived"\nRead-only in Admin history
+}
+
+InGracePeriod --> ARCHIVED : Admin archives challenge
+GraceExpired --> ARCHIVED : Admin archives challenge
+
+ARCHIVED --> ACTIVE : Admin reopens challenge\n[checkStatusAgainstDates() passes:\nstartDate <= today <= endDate]
+ARCHIVED --> UPCOMING : Admin reopens challenge\n[startDate > todayISODate()]
+GraceExpired --> ACTIVE : Admin extends endDate\n& updates status to ACTIVE
+@enduml
